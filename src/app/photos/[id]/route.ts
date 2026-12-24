@@ -1,6 +1,8 @@
 import { readPhoto } from "@/lib/photos";
+import { isLoggedIn } from "@/lib/session";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await isLoggedIn())) return new Response("Connexion requise", { status: 401 });
   const id = Number((await params).id);
   const photo = Number.isSafeInteger(id) ? await readPhoto(id, new URL(req.url).searchParams.has("original")) : null;
   if (!photo) return new Response("Photo introuvable", { status: 404 });

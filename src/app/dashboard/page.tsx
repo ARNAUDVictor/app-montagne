@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { activities } from "@/lib/db/schema";
 import { isMeasure, MEASURES, type Measure } from "@/lib/measures";
+import { requireLogin } from "@/lib/session";
 import { isSport, SPORTS, type Sport } from "@/lib/sports";
 import { buckets, isPeriod, label, PERIODS, periodStart, shift, sum, type Outing, type Period, type Totals } from "@/lib/stats";
 import { Bars } from "./bars";
@@ -17,6 +18,7 @@ const heads = keys.map((k) => <th key={k}>{MEASURES[k].label}</th>);
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
+  await requireLogin();
   const q = await searchParams;
   const period: Period = isPeriod(q.par) ? q.par : "mois";
   const measure: Measure = isMeasure(q.mesure) ? q.mesure : "distance";

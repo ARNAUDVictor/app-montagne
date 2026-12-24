@@ -15,6 +15,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file=.env --import tsx scripts/migrate.ts",
     "import": "node --env-file=.env --import tsx scripts/import.ts",
+    "password": "node --import tsx scripts/password.ts",
     "garmin:sync": "node --env-file=.env --import tsx scripts/garmin-sync.ts"
   },
   "dependencies": {

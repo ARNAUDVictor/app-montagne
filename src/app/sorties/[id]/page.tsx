@@ -5,6 +5,7 @@ import { linkPhotoAction, photosAction, pointKindAction, pointsAction, sportActi
 import { db } from "@/lib/db";
 import { activities, photos, points, tracks } from "@/lib/db/schema";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
+import { requireLogin } from "@/lib/session";
 import { isSport, POINT_KINDS, SPORT_COLORS, SPORTS } from "@/lib/sports";
 import { samples } from "@/lib/track";
 import { OutingView } from "./outing-view";
@@ -12,6 +13,7 @@ import { OutingView } from "./outing-view";
 const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
 export default async function Outing({ params }: { params: Promise<{ id: string }> }) {
+  await requireLogin();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const [[a], pts, pics, [track]] = await Promise.all([

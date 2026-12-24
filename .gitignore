@@ -3,6 +3,7 @@ node_modules
 .env
 data
 data-test
+backups
 next-env.d.ts
 *.tsbuildinfo
 public/maplibre

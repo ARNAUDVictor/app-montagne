@@ -3,14 +3,18 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { activities, tracks } from "@/lib/db/schema";
+import { readSyncStatus, syncRunning } from "@/lib/garmin/auto";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
 import { isSport, SPORT_COLORS, SPORTS, type Sport } from "@/lib/sports";
+import { requireLogin } from "@/lib/session";
 import { ActionForm } from "./action-form";
 import { importAction, syncAction } from "./actions";
 import { OverviewMap } from "./overview-map";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ sport?: string | string[] }> }) {
   await connection();
+  await requireLogin();
+  const sync = await readSyncStatus();
   const { sport: asked } = await searchParams;
   const sport = isSport(asked) ? asked : null;
   const all = await db().select({ activity: activities, overview: tracks.overview }).from(activities)
@@ -50,6 +54,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </table></div>
       )}
       <h2>Importer</h2>
+      <p className="muted">{syncRunning() ? "Synchronisation Garmin en cours." : sync?.lastOkAt ? `Dernière synchronisation Garmin réussie : ${fmtDate(sync.lastOkAt)}.` : "Garmin n'a pas encore été synchronisé."}</p>
+      {sync?.error && <p className="errors" style={{ whiteSpace: "pre-line" }}>Dernier essai{sync.lastRunAt && `, ${fmtDate(sync.lastRunAt)}`} : {sync.error}</p>}
       <ActionForm action={syncAction} label="Synchroniser Garmin" busy="Synchronisation…" />
       <ActionForm action={importAction} label="Importer" busy="Import…">
         <input type="file" name="files" multiple accept=".fit,.gpx,.zip" aria-label="Fichiers FIT, GPX ou ZIP" />

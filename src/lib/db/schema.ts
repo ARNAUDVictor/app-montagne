@@ -55,3 +55,11 @@ export const photos = mysqlTable("photos", {
   lat: double(),
   lon: double(),
 });
+
+/** Une seule ligne : le résultat de la dernière synchronisation Garmin. */
+export const syncStatus = mysqlTable("sync_status", {
+  id: int().primaryKey(),
+  lastRunAt: datetime("last_run_at", { mode: "date" }),
+  lastOkAt: datetime("last_ok_at", { mode: "date" }),
+  error: text(),
+});

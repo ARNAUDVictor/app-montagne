@@ -4,12 +4,12 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
 import { activities, points } from "@/lib/db/schema";
-import { GarminClient } from "@/lib/garmin/client";
-import { syncGarmin } from "@/lib/garmin/sync";
+import { runSync } from "@/lib/garmin/auto";
 import { parseGpxPoints } from "@/lib/import/gpx";
 import { addPoints, importFiles } from "@/lib/import/save";
 import { ImportError } from "@/lib/import/types";
 import { addPhoto, linkPhoto } from "@/lib/photos";
+import { requireLogin } from "@/lib/session";
 import { isPointKind, isSport } from "@/lib/sports";
 
 export type State = { message: string; errors: string[] } | null;
@@ -19,6 +19,7 @@ const uploads = (form: FormData) => form.getAll("files").filter((f): f is File =
 const pointIdOf = (v: FormDataEntryValue | null) => (v ? Number(v) : null);
 
 async function guarded(run: () => Promise<State>): Promise<State> {
+  await requireLogin();
   try {
     const state = await run();
     refresh();
@@ -43,7 +44,13 @@ export async function importAction(_: State, form: FormData): Promise<State> {
 
 export async function syncAction(): Promise<State> {
   return guarded(async () => {
-    const r = await syncGarmin(new GarminClient(process.env.GARMIN_API_KEY ?? ""));
+    const running = runSync();
+    // Le premier import peut durer : au-delà de 20 s il continue sans bloquer la page.
+    const r = await Promise.race([running, new Promise<null>((done) => setTimeout(done, 20_000, null))]);
+    if (!r) {
+      running.catch(() => {});
+      return { message: "La synchronisation continue en arrière-plan. Recharge la page dans quelques minutes.", errors: [] };
+    }
     return { message: `${plural(r.created, "sortie ajoutée", "sorties ajoutées")} sur ${r.listed} chez Garmin.`, errors: r.errors };
   });
 }

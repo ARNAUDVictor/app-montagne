@@ -3,7 +3,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: light-dark(#fbfcfb, #141917); color: light-dark(#17201c, #e6ece9); }
 main { max-width: 60rem; margin: 0 auto; padding: .5rem 1rem 4rem; }
-header nav { display: flex; gap: 1.5rem; max-width: 60rem; margin: 0 auto; padding: 1rem; } header a { padding: .4rem 0; }
+header nav { display: flex; gap: 1.5rem; max-width: 60rem; margin: 0 auto; padding: 1rem; align-items: center; } header form { margin: 0 0 0 auto; } button.plain { padding: .4rem 0; background: none; color: var(--accent); text-decoration: underline; }
+header a { padding: .4rem 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; } h2 { font-size: 1.2rem; margin-top: 2.25rem; }
 a { color: var(--accent); }
 form { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin: .75rem 0; }

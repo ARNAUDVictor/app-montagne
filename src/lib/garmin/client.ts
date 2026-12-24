@@ -6,8 +6,12 @@ export type GarminActivity = Record<string, unknown> & { activityId: number };
 /** API personnelle Garmin : la clé donne un jeton de 24 h, sans jeton de renouvellement. */
 export class GarminClient {
   #token: Promise<string> | null = null;
-  constructor(private readonly key: string, private readonly fetcher: typeof fetch = fetch, private readonly retryMs = 5000) {
+  private readonly fetcher: typeof fetch;
+  constructor(private readonly key: string, fetcher: typeof fetch = fetch, private readonly retryMs = 5000) {
     if (!key) throw new ImportError("GARMIN_API_KEY n'est pas définie.");
+    this.fetcher = (...args) => fetcher(...args).catch((cause) => {
+      throw new ImportError("Garmin est injoignable pour le moment.", { cause });
+    });
   }
 
   async #login(): Promise<string> {
