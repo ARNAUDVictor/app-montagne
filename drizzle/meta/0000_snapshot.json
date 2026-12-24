@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "45866d3f-aafa-42c9-b164-95e61a1fbb3c",
+  "id": "27a72a67-c50c-4f17-a19e-a1c886309e7b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activities": {
@@ -347,6 +347,13 @@
         },
         "points": {
           "name": "points",
+          "type": "longtext",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "overview": {
+          "name": "overview",
           "type": "longtext",
           "primaryKey": false,
           "notNull": true,

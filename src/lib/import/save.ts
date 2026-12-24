@@ -3,10 +3,13 @@ import { and, between, eq, isNull, or } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { activities, points, tracks } from "../db/schema.ts";
 import { toSport, type PointKind } from "../sports.ts";
+import { simplify } from "../track.ts";
 import { expand, parseActivityFile, type InputFile } from "./files.ts";
-import { ImportError, type ParsedActivity, type ParsedPoint } from "./types.ts";
+import { ImportError, type ParsedActivity, type ParsedPoint, type TrackPoint } from "./types.ts";
 
 export const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+const trackRow = (activityId: number, track: TrackPoint[]) =>
+  ({ activityId, points: JSON.stringify(track), overview: JSON.stringify(simplify(track)) });
 type Origin = { garminId?: number; fileHash?: string };
 
 /** Enregistre une sortie, ou retrouve celle qui existe déjà (même fichier, ou même départ à la seconde près). */
@@ -22,7 +25,7 @@ export async function saveActivity(a: ParsedActivity, origin: Origin): Promise<{
       )).limit(1);
     if (known) {
       if (origin.garminId && !known.garminId) await tx.update(activities).set({ garminId: origin.garminId }).where(eq(activities.id, known.id));
-      if (a.track.length) await tx.insert(tracks).ignore().values({ activityId: known.id, points: JSON.stringify(a.track) });
+      if (a.track.length) await tx.insert(tracks).ignore().values(trackRow(known.id, a.track));
       return { id: known.id, created: false };
     }
     const { track, points: pts, name, ...values } = a;
@@ -30,7 +33,7 @@ export async function saveActivity(a: ParsedActivity, origin: Origin): Promise<{
       ...values, ...origin,
       name: (name ?? "Sortie").slice(0, 255), sport: toSport(a.sourceSport), sourceSport: a.sourceSport?.slice(0, 64) ?? null,
     }).$returningId();
-    if (track.length) await tx.insert(tracks).values({ activityId: id, points: JSON.stringify(track) });
+    if (track.length) await tx.insert(tracks).values(trackRow(id, track));
     if (pts.length) await tx.insert(points).values(pts.map((p) => ({ ...p, activityId: id, kind: "autre" })));
     return { id, created: true };
   });

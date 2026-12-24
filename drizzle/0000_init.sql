@@ -46,6 +46,7 @@ CREATE TABLE `points` (
 CREATE TABLE `tracks` (
 	`activity_id` int NOT NULL,
 	`points` longtext NOT NULL,
+	`overview` longtext NOT NULL,
 	CONSTRAINT `tracks_activity_id` PRIMARY KEY(`activity_id`)
 );
 --> statement-breakpoint

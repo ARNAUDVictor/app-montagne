@@ -4,19 +4,22 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/app/action-form";
 import { linkPhotoAction, photosAction, pointKindAction, pointsAction, sportAction } from "@/app/actions";
 import { db } from "@/lib/db";
-import { activities, photos, points } from "@/lib/db/schema";
+import { activities, photos, points, tracks } from "@/lib/db/schema";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
-import { POINT_KINDS, SPORTS } from "@/lib/sports";
+import { isSport, POINT_KINDS, SPORT_COLORS, SPORTS } from "@/lib/sports";
+import { samples } from "@/lib/track";
+import { OutingView } from "./outing-view";
 
 const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
 export default async function Outing({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
-  const [[a], pts, pics] = await Promise.all([
+  const [[a], pts, pics, [track]] = await Promise.all([
     db().select().from(activities).where(eq(activities.id, id)),
     db().select().from(points).where(eq(points.activityId, id)).orderBy(points.recordedAt, points.id),
     db().select().from(photos).where(eq(photos.activityId, id)).orderBy(photos.id),
+    db().select().from(tracks).where(eq(tracks.activityId, id)),
   ]);
   if (!a) notFound();
   const pointOptions = <><option value="">Toute la sortie</option>{pts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</>;
@@ -35,6 +38,16 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
       <ActionForm action={sportAction.bind(null, id)} label="Changer" busy="…">
         <select name="sport" key={a.sport} defaultValue={a.sport} aria-label="Sport">{options(SPORTS)}</select>
       </ActionForm>
+
+      <OutingView
+        samples={track ? samples(JSON.parse(track.points)) : []} color={SPORT_COLORS[isSport(a.sport) ? a.sport : "autre"]}
+        points={pts.map((p) => ({ id: p.id, kind: p.kind, name: p.name, lat: p.lat, lon: p.lon, altM: p.altM }))}
+        photos={pics.flatMap((p) => {
+          // Sans position propre, la photo prend celle du point auquel elle est liée.
+          const at = p.lat !== null && p.lon !== null ? { lat: p.lat, lon: p.lon } : pts.find((q) => q.id === p.pointId);
+          return at ? [{ id: p.id, name: p.originalName, lat: at.lat, lon: at.lon }] : [];
+        })}
+      />
 
       <h2>Points</h2>
       <ActionForm action={pointsAction.bind(null, id)} label="Ajouter les points" busy="Ajout…">

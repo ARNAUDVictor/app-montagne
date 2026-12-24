@@ -28,6 +28,8 @@ export const tracks = mysqlTable("tracks", {
   activityId: int("activity_id").primaryKey().references(() => activities.id, { onDelete: "cascade" }),
   /** JSON : [longitude, latitude, altitude | null, secondes epoch | null][] */
   points: longtext().notNull(),
+  /** Même trace, allégée pour la carte de toutes les sorties : [longitude, latitude][] */
+  overview: longtext().notNull(),
 });
 
 export const points = mysqlTable("points", {

@@ -1,24 +1,41 @@
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
-import { activities } from "@/lib/db/schema";
+import { activities, tracks } from "@/lib/db/schema";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
-import { isSport, SPORTS } from "@/lib/sports";
+import { isSport, SPORT_COLORS, SPORTS, type Sport } from "@/lib/sports";
 import { ActionForm } from "./action-form";
 import { importAction, syncAction } from "./actions";
+import { OverviewMap } from "./overview-map";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ sport?: string | string[] }> }) {
   await connection();
-  const rows = await db().select().from(activities).orderBy(desc(activities.startedAt));
+  const { sport: asked } = await searchParams;
+  const sport = isSport(asked) ? asked : null;
+  const all = await db().select({ activity: activities, overview: tracks.overview }).from(activities)
+    .leftJoin(tracks, eq(tracks.activityId, activities.id)).orderBy(desc(activities.startedAt));
+  const shown = sport ? all.filter((r) => r.activity.sport === sport) : all;
+  const rows = shown.map((r) => r.activity);
+  const lines = shown.flatMap(({ activity: a, overview }) => overview === null ? [] : [{
+    id: a.id, name: a.name, date: fmtDate(a.startedAt), color: SPORT_COLORS[isSport(a.sport) ? a.sport : "autre"],
+    line: JSON.parse(overview) as [number, number][],
+  }]);
+  const present = (Object.keys(SPORTS) as Sport[]).filter((s) => all.some((r) => r.activity.sport === s));
   return (
     <>
       <h1>Mes sorties</h1>
-      <h2>Importer</h2>
-      <ActionForm action={syncAction} label="Synchroniser Garmin" busy="Synchronisation…" />
-      <ActionForm action={importAction} label="Importer" busy="Import…">
-        <input type="file" name="files" multiple accept=".fit,.gpx,.zip" aria-label="Fichiers FIT, GPX ou ZIP" />
-      </ActionForm>
+      {all.length > 0 && <>
+        <ul className="filters" aria-label="Filtrer par sport">
+          <li><Link href="/" scroll={false} aria-current={sport ? undefined : "true"}>Tous</Link></li>
+          {present.map((s) => (
+            <li key={s}><Link href={`/?sport=${s}`} scroll={false} aria-current={s === sport ? "true" : undefined}>
+              <span className="swatch" style={{ background: SPORT_COLORS[s] }} />{SPORTS[s]}
+            </Link></li>
+          ))}
+        </ul>
+        <OverviewMap items={lines} />
+      </>}
       <h2>{rows.length} {rows.length > 1 ? "sorties" : "sortie"}</h2>
       {rows.length > 0 && (
         <div className="scroll"><table>
@@ -32,6 +49,11 @@ export default async function Home() {
           ))}</tbody>
         </table></div>
       )}
+      <h2>Importer</h2>
+      <ActionForm action={syncAction} label="Synchroniser Garmin" busy="Synchronisation…" />
+      <ActionForm action={importAction} label="Importer" busy="Import…">
+        <input type="file" name="files" multiple accept=".fit,.gpx,.zip" aria-label="Fichiers FIT, GPX ou ZIP" />
+      </ActionForm>
     </>
   );
 }

@@ -1,5 +1,7 @@
 export const SPORTS = { rando: "Randonnée", ski_rando: "Ski de randonnée", chasse: "Chasse", autre: "Autre" } as const;
 export type Sport = keyof typeof SPORTS;
+/** Bleu, orange et turquoise restent distincts pour un daltonien. */
+export const SPORT_COLORS: Record<Sport, string> = { rando: "#00b894", ski_rando: "#257de0", chasse: "#f47230", autre: "#666666" };
 export const isSport = (v: unknown): v is Sport => typeof v === "string" && Object.hasOwn(SPORTS, v);
 
 export const POINT_KINDS = { tir: "Point de tir", autre: "Autre repère" } as const;
