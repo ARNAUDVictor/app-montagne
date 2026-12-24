@@ -1,7 +1,9 @@
-:root { color-scheme: light dark; --line: light-dark(#d5dbd8, #37413d); --muted: light-dark(#56625d, #a3afa9); --accent: light-dark(#1f6148, #7cc7a5); }
+:root { color-scheme: light dark; --line: light-dark(#d5dbd8, #37413d); --muted: light-dark(#56625d, #a3afa9); --accent: light-dark(#1f6148, #7cc7a5);
+  --sport-rando: light-dark(#00b894, #00a888); --sport-ski_rando: light-dark(#257de0, #338ced); --sport-chasse: light-dark(#f47230, #e76624); --sport-autre: light-dark(#666, #9c9c9c); }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: light-dark(#fbfcfb, #141917); color: light-dark(#17201c, #e6ece9); }
-main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+main { max-width: 60rem; margin: 0 auto; padding: .5rem 1rem 4rem; }
+header nav { display: flex; gap: 1.5rem; max-width: 60rem; margin: 0 auto; padding: 1rem; } header a { padding: .4rem 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; } h2 { font-size: 1.2rem; margin-top: 2.25rem; }
 a { color: var(--accent); }
 form { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin: .75rem 0; }
@@ -31,7 +33,17 @@ figure { margin: 0; } figure img { width: 100%; aspect-ratio: 4/3; object-fit: c
 .cursor { width: 14px; height: 14px; border: 3px solid #fff; border-radius: 50%; background: #191919; box-shadow: 0 0 3px #000a; }
 .profile { position: relative; margin: 1rem 0; --series: light-dark(#257de0, #338ced); }
 .profile svg { display: block; width: 100%; height: 11rem; touch-action: pan-y; } .profile svg:focus-visible { outline: 2px solid var(--accent); }
-.profile .grid { stroke: var(--line); } .profile text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+:is(.profile, .bars) .grid { stroke: var(--line); } :is(.profile, .bars) text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .profile .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; } .profile .area { fill: var(--series); opacity: .1; }
 .profile .hair { stroke: var(--muted); } .profile .dot { fill: var(--series); stroke: light-dark(#fbfcfb, #141917); stroke-width: 2; }
 .profile output { display: block; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+.swatch.inline { display: inline-block; margin-right: .5rem; vertical-align: middle; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 1rem 2rem; } .tiles dd { font-size: 1.75rem; line-height: 1.25; }
+.bars { position: relative; } .bars svg { display: block; width: 100%; height: 260px; }
+.bars .hit { fill: transparent; } .bars g { transition: opacity .12s; } .bars g.dim path { opacity: .45; }
+.bars g:focus { outline: none; } .bars g:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+.tip { position: absolute; bottom: 100%; width: 200px; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: light-dark(#fff, #1f2623); font-size: .875rem; pointer-events: none; z-index: 1; }
+.tip > strong, .tip > span { display: block; } .tip > strong { font-size: 1.05rem; } .tip .swatch { display: inline-block; margin-right: .4rem; vertical-align: middle; }
+.pager { display: flex; justify-content: space-between; margin: .5rem 0 1.5rem; } .pager a { padding: .5rem 0; }
+@media (prefers-reduced-motion: reduce) { .bars g { transition: none; } }

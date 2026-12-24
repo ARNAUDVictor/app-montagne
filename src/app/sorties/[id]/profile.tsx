@@ -2,16 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { fmtKm, fmtM } from "@/lib/format";
+import { ticks } from "@/lib/ticks";
 import type { Sample } from "@/lib/track";
 
 const H = 176, LEFT = 52, RIGHT = 12, TOP = 10, BOTTOM = 24;
-function ticks(min: number, max: number, count: number) {
-  const raw = (max - min) / count || 1, unit = 10 ** Math.floor(Math.log10(raw));
-  const step = unit * ([1, 2, 5].find((m) => m * unit >= raw) ?? 10);
-  const out: number[] = [];
-  for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v);
-  return out;
-}
 
 export function Profile({ samples, cursor, onCursor, summary }: {
   samples: Sample[]; cursor: number | null; onCursor: (i: number | null) => void; summary: string;

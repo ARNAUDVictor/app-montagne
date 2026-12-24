@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/app/action-form";
 import { linkPhotoAction, photosAction, pointKindAction, pointsAction, sportAction } from "@/app/actions";
@@ -25,7 +24,6 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
   const pointOptions = <><option value="">Toute la sortie</option>{pts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</>;
   return (
     <>
-      <p><Link href="/">Mes sorties</Link></p>
       <h1>{a.name}</h1>
       <p className="muted">{fmtDate(a.startedAt)}</p>
       <dl>
