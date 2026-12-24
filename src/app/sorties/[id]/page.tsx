@@ -1,0 +1,71 @@
+import { eq } from "drizzle-orm";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ActionForm } from "@/app/action-form";
+import { linkPhotoAction, photosAction, pointKindAction, pointsAction, sportAction } from "@/app/actions";
+import { db } from "@/lib/db";
+import { activities, photos, points } from "@/lib/db/schema";
+import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
+import { POINT_KINDS, SPORTS } from "@/lib/sports";
+
+const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
+
+export default async function Outing({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id)) notFound();
+  const [[a], pts, pics] = await Promise.all([
+    db().select().from(activities).where(eq(activities.id, id)),
+    db().select().from(points).where(eq(points.activityId, id)).orderBy(points.recordedAt, points.id),
+    db().select().from(photos).where(eq(photos.activityId, id)).orderBy(photos.id),
+  ]);
+  if (!a) notFound();
+  const pointOptions = <><option value="">Toute la sortie</option>{pts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</>;
+  return (
+    <>
+      <p><Link href="/">Mes sorties</Link></p>
+      <h1>{a.name}</h1>
+      <p className="muted">{fmtDate(a.startedAt)}</p>
+      <dl>
+        <div><dt>Distance</dt><dd>{fmtKm(a.distanceM)}</dd></div>
+        <div><dt>Montée</dt><dd>{fmtM(a.ascentM)}</dd></div>
+        <div><dt>Descente</dt><dd>{fmtM(a.descentM)}</dd></div>
+        <div><dt>Durée</dt><dd>{fmtDuration(a.durationS)}</dd></div>
+        <div><dt>Altitude max</dt><dd>{fmtM(a.maxAltM)}</dd></div>
+      </dl>
+      <ActionForm action={sportAction.bind(null, id)} label="Changer" busy="…">
+        <select name="sport" key={a.sport} defaultValue={a.sport} aria-label="Sport">{options(SPORTS)}</select>
+      </ActionForm>
+
+      <h2>Points</h2>
+      <ActionForm action={pointsAction.bind(null, id)} label="Ajouter les points" busy="Ajout…">
+        <input type="file" name="files" multiple accept=".gpx" aria-label="Fichier GPX de points" />
+        <select name="kind" aria-label="Type des points">{options(POINT_KINDS)}</select>
+      </ActionForm>
+      {pts.length > 0 && <div className="scroll"><table>
+        <thead><tr><th>Nom</th><th>Position</th><th>Altitude</th><th>Type</th></tr></thead>
+        <tbody>{pts.map((p) => (
+          <tr key={p.id}>
+            <td>{p.name}{p.note && <div className="muted">{p.note}</div>}</td><td>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</td><td>{fmtM(p.altM)}</td>
+            <td><ActionForm action={pointKindAction.bind(null, p.id)} label="Changer" busy="…">
+              <select name="kind" key={p.kind} defaultValue={p.kind} aria-label={`Type de ${p.name}`}>{options(POINT_KINDS)}</select>
+            </ActionForm></td>
+          </tr>
+        ))}</tbody>
+      </table></div>}
+
+      <h2>Photos</h2>
+      <ActionForm action={photosAction.bind(null, id)} label="Ajouter les photos" busy="Envoi…">
+        <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp" aria-label="Photos" />
+        <select name="pointId" aria-label="Lier à">{pointOptions}</select>
+      </ActionForm>
+      <div className="photos">{pics.map((p) => (
+        <figure key={p.id}>
+          <a href={`/photos/${p.id}?original`}><img src={`/photos/${p.id}`} alt={p.originalName} loading="lazy" /></a>
+          <figcaption><ActionForm action={linkPhotoAction.bind(null, p.id)} label="Lier" busy="…">
+            <select name="pointId" key={p.pointId} defaultValue={p.pointId ?? ""} aria-label={`Lier ${p.originalName} à`}>{pointOptions}</select>
+          </ActionForm></figcaption>
+        </figure>
+      ))}</div>
+    </>
+  );
+}
