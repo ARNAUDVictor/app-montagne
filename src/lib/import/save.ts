@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, between, eq, isNull, or } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { activities, points, tracks } from "../db/schema.ts";
-import { toSport, type PointKind } from "../sports.ts";
+import { allowsKind, toSport, type PointKind } from "../sports.ts";
 import { simplify } from "../track.ts";
 import { expand, parseActivityFile, type InputFile } from "./files.ts";
 import { ImportError, type ParsedActivity, type ParsedPoint, type TrackPoint } from "./types.ts";
@@ -10,6 +10,7 @@ import { ImportError, type ParsedActivity, type ParsedPoint, type TrackPoint } f
 export const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const trackRow = (activityId: number, track: TrackPoint[]) =>
   ({ activityId, points: JSON.stringify(track), overview: JSON.stringify(simplify(track)) });
+const NOT_HUNTING = "Les points de tir sont réservés aux sorties de chasse. Change d'abord le sport de la sortie.";
 type Origin = { garminId?: number; fileHash?: string };
 
 /** Enregistre une sortie, ou retrouve celle qui existe déjà (même fichier, ou même départ à la seconde près). */
@@ -42,13 +43,26 @@ export async function saveActivity(a: ParsedActivity, origin: Origin): Promise<{
 /** Ajoute des points à une sortie. Réimporter le même GPX n'ajoute rien. */
 export async function addPoints(activityId: number, parsed: ParsedPoint[], kind: PointKind): Promise<number> {
   return db().transaction(async (tx) => {
-    const [activity] = await tx.select({ id: activities.id }).from(activities).where(eq(activities.id, activityId)).for("update");
+    const [activity] = await tx.select({ sport: activities.sport }).from(activities).where(eq(activities.id, activityId)).for("update");
     if (!activity) throw new ImportError("Cette sortie n'existe plus.");
+    if (!allowsKind(activity.sport, kind)) throw new ImportError(NOT_HUNTING);
     const key = (p: { name: string; lat: number; lon: number }) => `${p.lat.toFixed(6)},${p.lon.toFixed(6)},${p.name}`;
     const seen = new Set((await tx.select().from(points).where(eq(points.activityId, activityId))).map(key));
     const fresh = parsed.filter((p) => !seen.has(key(p)) && seen.add(key(p)));
     if (fresh.length) await tx.insert(points).values(fresh.map((p) => ({ ...p, activityId, kind })));
     return fresh.length;
+  });
+}
+
+/** Change le type d'un point. Un point de tir déjà enregistré le reste si la sortie change ensuite de sport. */
+export async function setPointKind(pointId: number, kind: PointKind): Promise<void> {
+  await db().transaction(async (tx) => {
+    const [point] = await tx.select({ kind: points.kind, sport: activities.sport }).from(points)
+      .innerJoin(activities, eq(activities.id, points.activityId)).where(eq(points.id, pointId)).for("update");
+    if (!point) throw new ImportError("Ce point n'existe plus.");
+    if (point.kind === kind) return;
+    if (!allowsKind(point.sport, kind)) throw new ImportError(NOT_HUNTING);
+    await tx.update(points).set({ kind }).where(eq(points.id, pointId));
   });
 }
 

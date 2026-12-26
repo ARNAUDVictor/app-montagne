@@ -7,6 +7,8 @@ export const isSport = (v: unknown): v is Sport => typeof v === "string" && Obje
 export const POINT_KINDS = { tir: "Point de tir", autre: "Autre repère" } as const;
 export type PointKind = keyof typeof POINT_KINDS;
 export const isPointKind = (v: unknown): v is PointKind => typeof v === "string" && Object.hasOwn(POINT_KINDS, v);
+/** Les points de tir sont réservés aux sorties de chasse. */
+export const allowsKind = (sport: string, kind: PointKind) => kind !== "tir" || sport === "chasse";
 
 /** Accepte les libellés FIT (« alpineSkiing backcountry »), Garmin (« backcountry_skiing ») et GPX. */
 export function toSport(raw: string | null | undefined): Sport {

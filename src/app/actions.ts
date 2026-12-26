@@ -3,8 +3,9 @@
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
-import { activities, points } from "@/lib/db/schema";
+import { activities } from "@/lib/db/schema";
 import { runSync } from "@/lib/garmin/auto";
+import { setPointKind } from "@/lib/import/save";
 import { ImportError } from "@/lib/import/types";
 import { linkPhoto } from "@/lib/photos";
 import { requireLogin } from "@/lib/session";
@@ -55,7 +56,7 @@ export async function pointKindAction(pointId: number, _: State, form: FormData)
   return guarded(async () => {
     const kind = form.get("kind");
     if (!isPointKind(kind)) throw new ImportError("Type de point inconnu.");
-    await db().update(points).set({ kind }).where(eq(points.id, pointId));
+    await setPointKind(pointId, kind);
     return { message: "Type enregistré.", errors: [] };
   });
 }
