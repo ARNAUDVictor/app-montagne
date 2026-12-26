@@ -12,7 +12,7 @@ import { syncGarmin } from "../src/lib/garmin/sync.ts";
 import { parseFit } from "../src/lib/import/fit.ts";
 import { climb } from "../src/lib/import/geo.ts";
 import { parseGpx, parseGpxPoints } from "../src/lib/import/gpx.ts";
-import { addPoints, importFiles } from "../src/lib/import/save.ts";
+import { addPoints, importFiles, setPointKind } from "../src/lib/import/save.ts";
 import { addPhoto, linkPhoto, readPhoto } from "../src/lib/photos.ts";
 import { toSport } from "../src/lib/sports.ts";
 
@@ -85,6 +85,7 @@ test("import : ZIP imbriqué, doublons, fichier fautif sans bloquer les autres",
 test("points et photos rattachés à une sortie", async () => {
   await importFiles([{ name: "a.fit", bytes: fit() }, { name: "b.gpx", bytes: trk }]);
   const [a, b] = await db().select().from(activities).orderBy(activities.id);
+  await db().update(activities).set({ sport: "chasse" }).where(eq(activities.id, a.id));
   assert.equal(await addPoints(a.id, parseGpxPoints(wpts), "tir"), 2);
   assert.equal(await addPoints(a.id, parseGpxPoints(wpts), "tir"), 0);
   const [p] = await db().select().from(points).orderBy(points.id);
@@ -98,6 +99,31 @@ test("points et photos rattachés à une sortie", async () => {
   assert.equal((await sharp((await readPhoto(id, false))!.bytes).metadata()).width, 1600);
   await assert.rejects(addPhoto(b.id, p.id, "x.jpg", jpg), /n'appartient pas/);
   await assert.rejects(addPhoto(a.id, null, "x.jpg", strToU8("non")), /non reconnue/);
+});
+
+test("points de tir réservés aux sorties de chasse", async () => {
+  await importFiles([{ name: "a.fit", bytes: fit() }]);
+  const [a] = await db().select().from(activities);
+  const setSport = (sport: string) => db().update(activities).set({ sport }).where(eq(activities.id, a.id));
+  const kinds = async () => (await db().select().from(points).orderBy(points.id)).map((p) => p.kind);
+  await assert.rejects(addPoints(a.id, parseGpxPoints(wpts), "tir"), /réservés aux sorties de chasse/);
+  assert.equal(await addPoints(a.id, parseGpxPoints(wpts), "autre"), 2);
+  const [p, q] = await db().select().from(points).orderBy(points.id);
+  await assert.rejects(setPointKind(p.id, "tir"), /réservés aux sorties de chasse/);
+  assert.deepEqual(await kinds(), ["autre", "autre"]);
+
+  await setSport("chasse");
+  await setPointKind(p.id, "tir");
+  assert.deepEqual(await kinds(), ["tir", "autre"]);
+
+  // Changer de sport ne perd pas les points déjà enregistrés, mais n'en permet pas de nouveaux.
+  await setSport("rando");
+  await setPointKind(p.id, "tir");
+  await assert.rejects(setPointKind(q.id, "tir"), /réservés/);
+  assert.deepEqual(await kinds(), ["tir", "autre"]);
+  await setPointKind(p.id, "autre");
+  assert.deepEqual(await kinds(), ["autre", "autre"]);
+  await assert.rejects(setPointKind(999_999, "autre"), /n'existe plus/);
 });
 
 test("Garmin : pagination, jeton expiré, limite de débit, doublon et reprise après échec", async () => {

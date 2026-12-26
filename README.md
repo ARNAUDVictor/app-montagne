@@ -24,6 +24,7 @@ Pour l'installer sur un serveur, voir [DEPLOIEMENT.md](DEPLOIEMENT.md).
 - Quand l'application tourne, elle synchronise Garmin toutes les 6 heures (`GARMIN_SYNC_HOURS`).
 
 Les points GPX isolés et les photos (JPEG, PNG, WebP) s'ajoutent depuis la page d'une sortie.
+Les points de tir ne s'ajoutent qu'à une sortie de chasse ; le sport se change sur sa page.
 Les photos sont rangées dans `DATA_DIR`, à sauvegarder avec la base.
 
 ## Tester
