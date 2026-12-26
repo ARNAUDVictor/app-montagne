@@ -40,7 +40,7 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
         <select name="sport" key={a.sport} defaultValue={a.sport} aria-label="Sport">{options(SPORTS)}</select>
       </ActionForm>
 
-      <OutingView
+      <OutingView ignKey={process.env.IGN_API_KEY || null}
         samples={track ? samples(JSON.parse(track.points)) : []} color={SPORT_COLORS[isSport(a.sport) ? a.sport : "autre"]}
         points={pts.map((p) => ({ id: p.id, kind: p.kind, name: p.name, lat: p.lat, lon: p.lon, altM: p.altM }))}
         photos={pics.flatMap((p) => {
