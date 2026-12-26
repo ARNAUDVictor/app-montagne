@@ -7,11 +7,15 @@ import { db } from "@/lib/db";
 import { activities, photos, points, tracks } from "@/lib/db/schema";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
 import { requireLogin } from "@/lib/session";
-import { isSport, POINT_KINDS, SPORT_COLORS, SPORTS } from "@/lib/sports";
+import { allowsKind, isSport, POINT_KINDS, type PointKind, SPORT_COLORS, SPORTS } from "@/lib/sports";
 import { samples } from "@/lib/track";
 import { OutingView } from "./outing-view";
 
 const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
+
+/** Types proposés pour cette sortie, plus celui que le point a déjà. */
+const kindOptions = (sport: string, current?: string) =>
+  options(Object.fromEntries(Object.entries(POINT_KINDS).filter(([k]) => k === current || allowsKind(sport, k as PointKind))));
 
 export default async function Outing({ params }: { params: Promise<{ id: string }> }) {
   await requireLogin();
@@ -53,15 +57,16 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
       <h2>Points</h2>
       <UploadForm to={`/envoi?type=points&sortie=${id}`} label="Ajouter les points" busy="Ajout…">
         <input type="file" name="files" multiple accept=".gpx" aria-label="Fichier GPX de points" />
-        <select name="kind" aria-label="Type des points">{options(POINT_KINDS)}</select>
+        <select name="kind" key={a.sport} aria-label="Type des points">{kindOptions(a.sport)}</select>
       </UploadForm>
+      {!allowsKind(a.sport, "tir") && <p className="muted">Pour ajouter des points de tir, passe d'abord cette sortie en « Chasse ».</p>}
       {pts.length > 0 && <div className="scroll"><table>
         <thead><tr><th>Nom</th><th>Position</th><th>Altitude</th><th>Type</th></tr></thead>
         <tbody>{pts.map((p) => (
           <tr key={p.id}>
             <td>{p.name}{p.note && <div className="muted">{p.note}</div>}</td><td>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</td><td>{fmtM(p.altM)}</td>
             <td><ActionForm action={pointKindAction.bind(null, p.id)} label="Changer" busy="…">
-              <select name="kind" key={p.kind} defaultValue={p.kind} aria-label={`Type de ${p.name}`}>{options(POINT_KINDS)}</select>
+              <select name="kind" key={p.kind} defaultValue={p.kind} aria-label={`Type de ${p.name}`}>{kindOptions(a.sport, p.kind)}</select>
             </ActionForm></td>
           </tr>
         ))}</tbody>
