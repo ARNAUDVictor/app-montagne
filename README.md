@@ -1,6 +1,6 @@
 # App montagne
 
-Importe les sorties Garmin (randonnée, ski de randonnée, chasse), leurs points GPX et leurs photos.
+Importe les sorties Garmin (randonnée, trail, course à pied, raquettes, ski, vélo, chasse), leurs points GPX et leurs photos.
 
 ## Démarrer
 
