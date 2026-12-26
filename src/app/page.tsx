@@ -39,7 +39,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             </Link></li>
           ))}
         </ul>
-        <OverviewMap items={lines} />
+        <OverviewMap items={lines} sport={sport} ignKey={process.env.IGN_API_KEY || null} />
       </>}
       <h2>{rows.length} {rows.length > 1 ? "sorties" : "sortie"}</h2>
       {rows.length > 0 && (

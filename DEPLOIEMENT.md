@@ -23,6 +23,7 @@ Créer un fichier `.env`, lisible de son seul propriétaire (`umask 077; touch .
 | `APP_PORT` | Facultatif, 3010 par défaut |
 | `GARMIN_API_KEY` | Clé créée dans les [réglages de Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken) |
 | `GARMIN_SYNC_HOURS` | Facultatif, 6 par défaut ; 0 pour désactiver la synchronisation automatique |
+| `IGN_API_KEY` | Facultatif. Clé personnelle [cartes.gouv.fr](https://cartes.gouv.fr) donnant accès aux « Cartes IGN », pour afficher la TOP25 ; sans elle, le fond est le Plan IGN. Le navigateur la reçoit une fois connecté, et le site n'envoie pas de Referer : ne pas la restreindre par Referer. |
 
 Choisir ensuite le mot de passe du site, dans un terminal et pas dans une conversation. Douze caractères au moins,
 rien ne s'affiche pendant la saisie :

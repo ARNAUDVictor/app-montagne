@@ -2,14 +2,15 @@
 
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { fit, useMap, type Position } from "./use-map";
 
 type Item = { id: number; name: string; date: string; color: string; line: Position[] };
 
-export function OverviewMap({ items }: { items: Item[] }) {
-  const { ready, view } = useMap();
+export function OverviewMap({ items, sport, ignKey }: { items: Item[]; sport: string | null; ignKey: string | null }) {
+  const { ready, view } = useMap(ignKey);
   const router = useRouter();
+  const framed = useRef(sport);
 
   useEffect(() => {
     if (!ready) return;
@@ -43,8 +44,11 @@ export function OverviewMap({ items }: { items: Item[] }) {
       type: "FeatureCollection",
       features: items.map(({ line, ...properties }) => ({ type: "Feature", properties, geometry: { type: "LineString", coordinates: line } })),
     });
+    // À l'ouverture la carte reste sur la France ; elle se cadre sur les sorties quand on change de sport.
+    if (framed.current === sport) return;
+    framed.current = sport;
     fit(ready, items.flatMap((i) => i.line));
-  }, [ready, items]);
+  }, [ready, items, sport]);
 
   return view;
 }

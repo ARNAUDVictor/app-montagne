@@ -10,8 +10,8 @@ import { Profile } from "./profile";
 type Point = { id: number; kind: string; name: string; lat: number; lon: number; altM: number | null };
 type Photo = { id: number; name: string; lat: number; lon: number };
 
-export function OutingView({ samples, points, photos, color }: { samples: Sample[]; points: Point[]; photos: Photo[]; color: string }) {
-  const { ready, view } = useMap();
+export function OutingView({ samples, points, photos, color, ignKey }: { samples: Sample[]; points: Point[]; photos: Photo[]; color: string; ignKey: string | null }) {
+  const { ready, view } = useMap(ignKey);
   const [cursor, setCursor] = useState<number | null>(null);
   const marker = useRef<Marker | null>(null);
   // La page se rafraîchit après chaque ajout : ces clés évitent de tout redessiner quand rien n'a changé.
