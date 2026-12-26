@@ -12,7 +12,8 @@ const config: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
     ],
   }],
-  experimental: { serverActions: { bodySizeLimit: "100mb" } },
+  // Lues avant toute vérification de connexion, les actions restent petites. Les fichiers passent par /envoi.
+  experimental: { serverActions: { bodySizeLimit: "100kb" } },
   serverExternalPackages: ["mysql2", "sharp", "exifr"],
 };
 export default config;

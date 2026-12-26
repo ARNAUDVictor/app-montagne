@@ -8,10 +8,8 @@ serveur seulement : `127.0.0.1:3010`. Elle ne modifie rien d'autre sur la machin
 
 ## 1. Récupérer le code
 
-Le dépôt est privé : utiliser une clé de déploiement GitHub en lecture seule.
-
 ```sh
-git clone git@github.com:ARNAUDVictor/app-montagne.git && cd app-montagne
+git clone https://github.com/ARNAUDVictor/app-montagne.git && cd app-montagne
 mkdir -p data && sudo chown 1000:1000 data
 ```
 
@@ -26,8 +24,8 @@ Créer un fichier `.env`, lisible de son seul propriétaire (`umask 077; touch .
 | `GARMIN_API_KEY` | Clé créée dans les [réglages de Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken) |
 | `GARMIN_SYNC_HOURS` | Facultatif, 6 par défaut ; 0 pour désactiver la synchronisation automatique |
 
-Victor choisit ensuite le mot de passe du site, dans un terminal et pas dans une conversation. Douze caractères au
-moins, rien ne s'affiche pendant la saisie :
+Choisir ensuite le mot de passe du site, dans un terminal et pas dans une conversation. Douze caractères au moins,
+rien ne s'affiche pendant la saisie :
 
 ```sh
 docker build --target build -t app-montagne-outils .
@@ -51,7 +49,7 @@ La base est créée et mise à jour au démarrage. La première synchronisation 
 
 Ajouter le site au serveur web déjà en place, sans toucher aux autres. Trois points comptent : HTTPS est obligatoire
 (sinon la connexion ne tient pas), les envois doivent être acceptés jusqu'à 100 Mo, et l'adresse du visiteur doit
-être transmise, car elle sert à limiter les essais de mot de passe.
+être transmise, car elle sert à limiter les essais de mot de passe. Un envoi plus gros est refusé par l'application.
 
 Caddy :
 
@@ -61,16 +59,23 @@ sorties.exemple.fr {
 }
 ```
 
-nginx, dans le bloc `server` en HTTPS :
+nginx, dans le bloc `server` en HTTPS. Seule l'adresse `/envoi` accepte de gros fichiers, et sans les stocker d'abord :
+l'application peut ainsi refuser un inconnu avant que son envoi ne remplisse le disque.
 
 ```
-client_max_body_size 100m;
+client_max_body_size 200k;
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_read_timeout 120s;
+location = /envoi {
+    client_max_body_size 100m;
+    proxy_request_buffering off;
+    proxy_http_version 1.1;
+    proxy_pass http://127.0.0.1:3010;
+}
 location / {
     proxy_pass http://127.0.0.1:3010;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_read_timeout 120s;
 }
 ```
 

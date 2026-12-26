@@ -8,8 +8,9 @@ import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
 import { isSport, SPORT_COLORS, SPORTS, type Sport } from "@/lib/sports";
 import { requireLogin } from "@/lib/session";
 import { ActionForm } from "./action-form";
-import { importAction, syncAction } from "./actions";
+import { syncAction } from "./actions";
 import { OverviewMap } from "./overview-map";
+import { UploadForm } from "./upload-form";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ sport?: string | string[] }> }) {
   await connection();
@@ -57,9 +58,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <p className="muted">{syncRunning() ? "Synchronisation Garmin en cours." : sync?.lastOkAt ? `Dernière synchronisation Garmin réussie : ${fmtDate(sync.lastOkAt)}.` : "Garmin n'a pas encore été synchronisé."}</p>
       {sync?.error && <p className="errors" style={{ whiteSpace: "pre-line" }}>Dernier essai{sync.lastRunAt && `, ${fmtDate(sync.lastRunAt)}`} : {sync.error}</p>}
       <ActionForm action={syncAction} label="Synchroniser Garmin" busy="Synchronisation…" />
-      <ActionForm action={importAction} label="Importer" busy="Import…">
+      <UploadForm to="/envoi?type=sorties" label="Importer" busy="Import…">
         <input type="file" name="files" multiple accept=".fit,.gpx,.zip" aria-label="Fichiers FIT, GPX ou ZIP" />
-      </ActionForm>
+      </UploadForm>
     </>
   );
 }

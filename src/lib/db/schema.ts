@@ -56,6 +56,12 @@ export const photos = mysqlTable("photos", {
   lon: double(),
 });
 
+/** Appareils connectés. Se déconnecter supprime la ligne, ce qui rend le cookie inutilisable. */
+export const sessions = mysqlTable("sessions", {
+  id: varchar({ length: 32 }).primaryKey(),
+  expiresAt: datetime("expires_at", { mode: "date" }).notNull(),
+});
+
 /** Une seule ligne : le résultat de la dernière synchronisation Garmin. */
 export const syncStatus = mysqlTable("sync_status", {
   id: int().primaryKey(),
