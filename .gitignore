@@ -1,9 +1,27 @@
 node_modules
 .next
-.env
-data
-data-test
-backups
 next-env.d.ts
 *.tsbuildinfo
 public/maplibre
+
+# Réglages et mots de passe : seuls les deux exemples sans secret sont suivis.
+.env*
+!.env.example
+!.env.test
+
+# Données personnelles : sorties, points, photos, sauvegardes.
+data
+data-test
+backups
+*.[fF][iI][tT]
+*.[gG][pP][xX]
+*.[tT][cC][xX]
+*.[zZ][iI][pP]
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[wW][eE][bB][pP]
+*.[hH][eE][iI][cC]
+*.sql
+*.sql.gz
+!drizzle/*.sql

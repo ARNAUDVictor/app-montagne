@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/app/action-form";
-import { linkPhotoAction, photosAction, pointKindAction, pointsAction, sportAction } from "@/app/actions";
+import { linkPhotoAction, pointKindAction, sportAction } from "@/app/actions";
+import { UploadForm } from "@/app/upload-form";
 import { db } from "@/lib/db";
 import { activities, photos, points, tracks } from "@/lib/db/schema";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
@@ -50,10 +51,10 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
       />
 
       <h2>Points</h2>
-      <ActionForm action={pointsAction.bind(null, id)} label="Ajouter les points" busy="Ajout…">
+      <UploadForm to={`/envoi?type=points&sortie=${id}`} label="Ajouter les points" busy="Ajout…">
         <input type="file" name="files" multiple accept=".gpx" aria-label="Fichier GPX de points" />
         <select name="kind" aria-label="Type des points">{options(POINT_KINDS)}</select>
-      </ActionForm>
+      </UploadForm>
       {pts.length > 0 && <div className="scroll"><table>
         <thead><tr><th>Nom</th><th>Position</th><th>Altitude</th><th>Type</th></tr></thead>
         <tbody>{pts.map((p) => (
@@ -67,10 +68,10 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
       </table></div>}
 
       <h2>Photos</h2>
-      <ActionForm action={photosAction.bind(null, id)} label="Ajouter les photos" busy="Envoi…">
+      <UploadForm to={`/envoi?type=photos&sortie=${id}`} label="Ajouter les photos" busy="Envoi…">
         <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp" aria-label="Photos" />
         <select name="pointId" aria-label="Lier à">{pointOptions}</select>
-      </ActionForm>
+      </UploadForm>
       <div className="photos">{pics.map((p) => (
         <figure key={p.id}>
           <a href={`/photos/${p.id}?original`}><img src={`/photos/${p.id}`} alt={p.originalName} loading="lazy" /></a>

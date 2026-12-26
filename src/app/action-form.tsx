@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import type { State } from "./actions";
+import type { State } from "@/lib/state";
 
 export function ActionForm({ action, label, busy, children }: {
   action: (state: State, form: FormData) => Promise<State>; label: string; busy: string; children?: ReactNode;

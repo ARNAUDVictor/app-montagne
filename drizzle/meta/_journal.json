@@ -15,6 +15,13 @@
       "when": 1798152449173,
       "tag": "0001_sync_status",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798319142015,
+      "tag": "0002_sessions",
+      "breakpoints": true
     }
   ]
 }

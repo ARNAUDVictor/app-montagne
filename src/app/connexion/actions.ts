@@ -2,9 +2,9 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { State } from "@/app/actions";
 import { checkPassword, LoginLimiter } from "@/lib/auth";
 import { authConfig, closeSession, openSession } from "@/lib/session";
+import type { State } from "@/lib/state";
 
 const store = globalThis as unknown as { loginLimiter?: LoginLimiter };
 const limiter = store.loginLimiter ??= new LoginLimiter();
