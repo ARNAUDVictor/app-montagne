@@ -105,6 +105,45 @@ docker compose start app
 deploy/backup.sh && git pull && docker compose up -d --build
 ```
 
+### Mise en ligne automatique
+
+**Tout envoi sur `main` part en ligne tout seul si les tests réussissent.** Sur une autre branche, seuls les tests sont
+lancés.
+
+1. GitHub (`.github/workflows/mise-en-ligne.yml`) lance les tests, construit l'image, la démarre avec une base vide,
+   puis la publie sur ghcr.io sous le numéro du commit et l'étiquette `production`.
+2. Le serveur regarde toutes les 5 minutes si `production` a changé. GitHub n'a aucun accès au serveur.
+3. Le serveur sauvegarde la base et les photos, restaure cette sauvegarde dans une base temporaire et y essaie la
+   nouvelle version, migrations comprises. Il ne l'installe que si elle démarre et qu'aucune sortie, aucun point et
+   aucune photo ne manque.
+4. Après l'installation, il contrôle `/sante` et les autres sites du serveur. En cas d'échec, il remet la version
+   précédente, sauf si la base a déjà changé de format : il s'arrête alors et demande une intervention. Une version en
+   échec n'est pas retentée.
+5. GitHub attend que le site annonce le nouveau commit. Sinon il échoue, et prévient par e-mail.
+
+Rien n'est installé entre 1 h 50 et 5 h, à cause des sauvegardes de nuit. `compose.yaml` et le dossier `deploy/` ne sont
+jamais mis à jour automatiquement : une version publiée ne peut pas s'accorder plus de droits sur le serveur.
+
+Installer, en root, avec l'application dans `/opt/app-montagne`, les sites Caddy dans `/opt/proxy/sites` et un réseau
+Docker `app-montagne_front` partagé avec le proxy :
+
+```sh
+install -m 644 deploy/serveur/compose.override.yaml /opt/app-montagne/
+install -m 755 deploy/essai.sh /usr/local/sbin/app-montagne-essai
+install -m 755 deploy/serveur/sauvegarde.sh /usr/local/sbin/app-montagne-sauvegarde
+install -m 755 deploy/serveur/deploiement.sh /usr/local/sbin/app-montagne-deploiement
+install -m 644 deploy/serveur/app-montagne-sauvegarde.cron /etc/cron.d/app-montagne-sauvegarde
+install -m 644 deploy/serveur/app-montagne-deploiement.service deploy/serveur/app-montagne-deploiement.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now app-montagne-deploiement.timer
+```
+
+Si l'image est privée sur ghcr.io, le serveur doit aussi être connecté : `docker login ghcr.io`, avec un jeton
+`read:packages`. Pour l'étape 5, créer dans le dépôt GitHub le secret `ADRESSE_SITE` (`https://sorties.exemple.fr`).
+
+- Suivre : `journalctl -u app-montagne-deploiement`, et `/var/lib/app-montagne-deploiement/historique`.
+- Retenter une version écartée : `app-montagne-deploiement --retenter`.
+- Suspendre : `systemctl disable --now app-montagne-deploiement.timer`.
+
 ## Vérifier
 
 - `https://sorties.exemple.fr` renvoie vers la page de connexion, et `curl http://ADRESSE_IP:3010` depuis l'extérieur échoue.

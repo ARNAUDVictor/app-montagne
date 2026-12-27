@@ -1,0 +1,114 @@
+# Tests à chaque envoi ; sur main, si tout réussit : image publiée sur ghcr.io.
+# Le serveur vient la chercher lui-même : GitHub n'y a aucun accès. Voir DEPLOIEMENT.md, « Mise en ligne automatique ».
+name: Tests et mise en ligne
+
+on:
+  push:
+    branches: ["**"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  IMAGE: ghcr.io/arnaudvictor/app-montagne
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      db:
+        image: mariadb:11.8
+        env:
+          MARIADB_DATABASE: montagne_test
+          MARIADB_USER: montagne
+          MARIADB_PASSWORD: local
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+        ports: ["127.0.0.1:3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Créer les tables de la base de test
+        run: node --env-file=.env.test --import tsx scripts/migrate.ts
+      - run: npm test
+      - name: Construire l'image
+        run: docker build --build-arg "COMMIT=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Démarrer l'image avec une base vide
+        run: bash deploy/essai.sh "$IMAGE:$GITHUB_SHA" "$GITHUB_SHA"
+      - name: Garder l'image testée
+        if: github.ref == 'refs/heads/main'
+        run: docker save "$IMAGE:$GITHUB_SHA" | gzip -1 > /tmp/image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: image
+          path: /tmp/image.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publier:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: image
+      - name: Publier l'image
+        env:
+          JETON: ${{ github.token }}
+        run: |
+          gunzip -c image.tar.gz | docker load
+          echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push -q "$IMAGE:$GITHUB_SHA"
+          # « production » en dernier : c'est l'étiquette que surveille le serveur.
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:production"
+          docker push -q "$IMAGE:production"
+          docker logout ghcr.io
+
+  # Échoue, donc prévient par e-mail, si le serveur n'a pas pris la version.
+  verifier:
+    needs: publier
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions: {}
+    steps:
+      - name: Attendre que le site annonce cette version
+        env:
+          ADRESSE_SITE: ${{ secrets.ADRESSE_SITE }}
+        run: |
+          if [ -z "$ADRESSE_SITE" ]; then
+            echo "::notice::Secret ADRESSE_SITE absent : la mise en ligne n'est pas contrôlée."; exit 0
+          fi
+          # Le serveur n'installe rien entre 1 h 50 et 5 h : on attend la fin de la pause.
+          heure=$((10#$(TZ=Europe/Paris date +%H%M)))
+          if [ "$heure" -ge 130 ] && [ "$heure" -lt 500 ]; then
+            sleep $(( $(TZ=Europe/Paris date -d '05:00' +%s) - $(date +%s) ))
+          fi
+          for _ in $(seq 50); do
+            sleep 30
+            if curl -fsS -m 10 "$ADRESSE_SITE/sante" | jq -e --arg c "$GITHUB_SHA" '.etat == "ok" and .commit == $c' > /dev/null; then
+              echo "Version $GITHUB_SHA en ligne."; exit 0
+            fi
+          done
+          echo "::error::La version $GITHUB_SHA n'est pas en ligne : le serveur l'a écartée, ou n'a pas pu l'installer. Détail sur le serveur : journalctl -u app-montagne-deploiement"
+          exit 1

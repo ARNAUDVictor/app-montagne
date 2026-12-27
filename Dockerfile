@@ -12,6 +12,10 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/drizzle ./drizzle
+# Commit de cette version, annoncé par /sante.
+ARG COMMIT=""
+ENV COMMIT=$COMMIT
+LABEL org.opencontainers.image.revision=$COMMIT
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
