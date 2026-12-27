@@ -42,8 +42,8 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
   const sport = isSport(a.sport) ? a.sport : "autre";
   return (
     <>
-      <div className="band"><div className="page">
-        <Link className="back" href="/"><Icon name="retour" />Toutes les sorties</Link>
+      <div className="band slim"><div className="page">
+        <Link className="back" href="/" aria-label="Toutes les sorties" title="Toutes les sorties"><Icon name="retour" /></Link>
         <div>
           <h1>{a.name}</h1>
           <p className="meta"><span className="tag"><span className="dot" style={{ background: SPORT_COLORS[sport] }} />{SPORTS[sport]}</span><span className="muted">{fmtDate(a.startedAt)}</span></p>
@@ -53,7 +53,7 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
           <div><dt>Montée</dt><dd>{fmtM(a.ascentM)}</dd></div>
           <div><dt>Descente</dt><dd>{fmtM(a.descentM)}</dd></div>
           <div><dt>Durée</dt><dd>{fmtDuration(a.durationS)}</dd></div>
-          <div><dt>Altitude max</dt><dd>{fmtM(a.maxAltM)}</dd></div>
+          <div><dt>Alt. max</dt><dd>{fmtM(a.maxAltM)}</dd></div>
         </dl>
       </div></div>
 
