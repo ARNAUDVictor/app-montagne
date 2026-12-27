@@ -38,3 +38,13 @@ export function simplify(track: TrackPoint[], tolerance = 15): [number, number][
   }
   return track.filter((_, i) => keep[i]).map((p) => [round(p[0]), round(p[1])]);
 }
+
+/** Croquis de la trace pour la liste : au plus 48 points, centrés dans un carré de 64 avec 9 de marge. */
+export function sketch(line: [number, number][]): string {
+  if (!line.length) return "";
+  const kx = Math.cos((line[0][1] * Math.PI) / 180), step = Math.max(1, (line.length - 1) / 47);
+  const pts = Array.from({ length: Math.min(48, line.length) }, (_, i) => line[Math.round(i * step)]).map(([lon, lat]) => [lon * kx, -lat]);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, k = 46 / (Math.max(w, h) || 1);
+  return pts.map(([x, y]) => `${(32 + (x - x0 - w / 2) * k).toFixed(1)},${(32 + (y - y0 - h / 2) * k).toFixed(1)}`).join(" ");
+}

@@ -13,7 +13,10 @@ export const metadata: Metadata = { title: "Dashboard" };
 const keys = Object.keys(MEASURES) as Measure[];
 const sports = Object.keys(SPORTS) as Sport[];
 const CURRENT = { semaine: "Cette semaine", mois: "Ce mois-ci", annee: "Cette année", total: "Depuis le début" };
-const cells = (t: Totals) => keys.map((k) => <td key={k}>{k === "sorties" ? t.count : MEASURES[k].format(t[MEASURES[k].key])}</td>);
+/** Libellés courts, pour tenir à quatre de front sur téléphone. */
+const SHORT = { distance: "Distance", denivele: "D+", duree: "Durée", sorties: "Sorties" };
+const SHORT_TILE = { ...SHORT, denivele: "Dénivelé positif" };
+const cells = (t: Totals) => keys.map((k) => <td key={k} data-l={SHORT[k]}>{k === "sorties" ? t.count : MEASURES[k].format(t[MEASURES[k].key])}</td>);
 const heads = keys.map((k) => <th key={k}>{MEASURES[k].label}</th>);
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -34,7 +37,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     startedAt: activities.startedAt, sport: activities.sport, distanceM: activities.distanceM, ascentM: activities.ascentM, durationS: activities.durationS,
   }).from(activities);
   const all: Outing[] = rows.map((r) => ({ ...r, sport: isSport(r.sport) ? r.sport : "autre" }));
-  if (!all.length) return <><h1>Dashboard</h1><p>Aucune sortie pour l'instant. <Link href="/">Importe tes sorties</Link> pour voir tes statistiques.</p></>;
+  if (!all.length) return <div className="page"><div className="blank"><h1>Dashboard</h1><p className="muted">Aucune sortie pour l'instant : importe-les pour voir tes statistiques.</p><Link className="cta" href="/importer">Importer mes sorties</Link></div></div>;
   const present = sports.filter((s) => all.some((o) => o.sport === s));
   const outings = sport ? all.filter((o) => o.sport === sport) : all;
 
@@ -50,54 +53,56 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     older = list[0].start > oldest;
   }
   const title = period === "total" ? "" : `${MEASURES[measure].label} par ${PERIODS[period].toLowerCase()}${measure === "sorties" ? "" : ` (${MEASURES[measure].axis})`}`;
+  const lead = MEASURES[measure].key, others = keys.filter((k) => k !== measure);
+  const figure = (k: Measure) => k === "sorties" ? now.total.count : MEASURES[k].format(now.total[MEASURES[k].key]);
   return (
     <>
-      <h1>Dashboard</h1>
-      <div className="row">
+      <div className="band"><div className="page">
+        <h1>Dashboard</h1>
         <ul className="filters" aria-label="Période">{(Object.keys(PERIODS) as Period[]).map((p) => (
           <li key={p}><Link href={href({ par: p })} scroll={false} aria-current={p === period ? "true" : undefined}>{PERIODS[p]}</Link></li>
         ))}</ul>
+        <dl className="figures lead">{[measure, ...others].map((k, i) => (
+          <div key={k}><dt>{i ? SHORT_TILE[k] : MEASURES[k].label}{!i && `, ${CURRENT[period].toLowerCase()}`}</dt><dd>{figure(k)}</dd></div>
+        ))}</dl>
+      </div></div>
+
+      <div className="page stack">
         <ul className="filters" aria-label="Sport">
           <li><Link href={href({ sport: null })} scroll={false} aria-current={sport ? undefined : "true"}>Tous</Link></li>
           {present.map((s) => (
             <li key={s}><Link href={href({ sport: s })} scroll={false} aria-current={s === sport ? "true" : undefined}>
-              <span className="swatch" style={{ background: `var(--sport-${s})` }} />{SPORTS[s]}
+              <span className="dot" style={{ background: `var(--sport-${s})` }} />{SPORTS[s]}
             </Link></li>
           ))}
         </ul>
-      </div>
 
-      <h2>{CURRENT[period]}</h2>
-      <dl className="tiles">{keys.map((k) => (
-        <div key={k}><dt>{MEASURES[k].label}</dt><dd>{k === "sorties" ? now.total.count : MEASURES[k].format(now.total[MEASURES[k].key])}</dd></div>
-      ))}</dl>
+        {period !== "total" && <>
+          <section className="card">
+            <h2>{title}</h2>
+            <ul className="filters" aria-label="Mesure">{keys.map((k) => (
+              <li key={k}><Link href={href({ mesure: k, recul: back ? String(back) : null })} scroll={false} aria-current={k === measure ? "true" : undefined}>{MEASURES[k].label}</Link></li>
+            ))}</ul>
+            <Bars measure={measure} bars={list.map((b) => {
+              const names = label(b.start, period);
+              return { key: b.start, ...names, total: b.total[lead], parts: sports.flatMap((s) => { const value = b.bySport[s]?.[lead] ?? 0; return value > 0 ? [{ sport: s, value }] : []; }) };
+            })} />
+            <nav className="pager" aria-label="Autres périodes">
+              {older ? <Link href={href({ recul: String(back + 1) })} scroll={false}>Plus ancien</Link> : <span />}
+              {back > 0 && <Link href={href({ recul: back > 1 ? String(back - 1) : null })} scroll={false}>Plus récent</Link>}
+            </nav>
+          </section>
+          <section className="card"><h2>Détail</h2><table>
+            <thead><tr><th>Période</th>{heads}</tr></thead>
+            <tbody>{[...list].reverse().map((b) => <tr key={b.start}><td>{label(b.start, period).long}</td>{cells(b.total)}</tr>)}</tbody>
+          </table></section>
+        </>}
 
-      {period !== "total" && <>
-        <h2>{title}</h2>
-        <ul className="filters" aria-label="Mesure">{keys.map((k) => (
-          <li key={k}><Link href={href({ mesure: k, recul: back ? String(back) : null })} scroll={false} aria-current={k === measure ? "true" : undefined}>{MEASURES[k].label}</Link></li>
-        ))}</ul>
-        <Bars measure={measure} bars={list.map((b) => {
-          const names = label(b.start, period), key = MEASURES[measure].key;
-          return { key: b.start, ...names, total: b.total[key], parts: sports.flatMap((s) => { const value = b.bySport[s]?.[key] ?? 0; return value > 0 ? [{ sport: s, value }] : []; }) };
-        })} />
-        <nav className="pager" aria-label="Autres périodes">
-          {older ? <Link href={href({ recul: String(back + 1) })} scroll={false}>Plus ancien</Link> : <span />}
-          {back > 0 && <Link href={href({ recul: back > 1 ? String(back - 1) : null })} scroll={false}>Plus récent</Link>}
-        </nav>
-        <div className="scroll"><table>
-          <thead><tr><th>Période</th>{heads}</tr></thead>
-          <tbody>{[...list].reverse().map((b) => <tr key={b.start}><td>{label(b.start, period).long}</td>{cells(b.total)}</tr>)}</tbody>
-        </table></div>
-      </>}
-
-      {period === "total" && !sport && <>
-        <h2>Par sport</h2>
-        <div className="scroll"><table>
+        {period === "total" && !sport && <section className="card"><h2>Par sport</h2><table>
           <thead><tr><th>Sport</th>{heads}</tr></thead>
-          <tbody>{present.map((s) => <tr key={s}><td><span className="swatch inline" style={{ background: `var(--sport-${s})` }} />{SPORTS[s]}</td>{cells(now.bySport[s]!)}</tr>)}</tbody>
-        </table></div>
-      </>}
+          <tbody>{present.map((s) => <tr key={s}><td><span className="dot" style={{ background: `var(--sport-${s})` }} />{SPORTS[s]}</td>{cells(now.bySport[s]!)}</tr>)}</tbody>
+        </table></section>}
+      </div>
     </>
   );
 }

@@ -46,13 +46,12 @@ export function OutingView({ samples, points, photos, color, ignKey }: { samples
     const made = pts.map((p) => {
       const title = document.createElement("strong");
       title.textContent = p.name;
-      const { el, m } = pin(`pin ${p.kind === "tir" ? "tir" : ""}`, p.name, [p.lon, p.lat], [title, p.altM === null ? "" : `, ${fmtM(p.altM)}`].map((n) => typeof n === "string" ? document.createTextNode(n) : n));
-      el.textContent = p.kind === "tir" ? "+" : "•";
+      const { m } = pin(`pin ${p.kind === "tir" ? "tir" : ""}`, p.name, [p.lon, p.lat], [title, p.altM === null ? "" : `, ${fmtM(p.altM)}`].map((n) => typeof n === "string" ? document.createTextNode(n) : n));
       return m;
     });
     for (const p of pics) {
       const link = document.createElement("a"), img = document.createElement("img");
-      link.href = `/photos/${p.id}?original`;
+      link.href = `/photos/${p.id}?original`; link.target = "_blank";
       img.src = `/photos/${p.id}`; img.alt = p.name;
       link.append(img);
       // Décalée pour ne pas cacher le point auquel elle est liée.
@@ -80,12 +79,12 @@ export function OutingView({ samples, points, photos, color, ignKey }: { samples
     } else marker.current.setLngLat([s.lon, s.lat]);
   }, [ready, cursor, samples]);
 
-  if (!samples.length && !points.length && !photos.length) return <p className="muted">Cette sortie n'a pas de trace.</p>;
+  if (!samples.length && !points.length && !photos.length) return <p className="card muted">Cette sortie n'a pas de trace.</p>;
   return (
-    <>
-      {view}
+    <div className="stage">
+      <div className="where">{view}</div>
       {samples.length > 0 && <Profile samples={samples} cursor={cursor} onCursor={setCursor}
         summary={`Profil d'altitude sur ${fmtKm(samples.at(-1)!.dist)}`} />}
-    </>
+    </div>
   );
 }

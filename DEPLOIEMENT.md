@@ -108,5 +108,5 @@ deploy/backup.sh && git pull && docker compose up -d --build
 ## Vérifier
 
 - `https://sorties.exemple.fr` renvoie vers la page de connexion, et `curl http://ADRESSE_IP:3010` depuis l'extérieur échoue.
-- Après connexion, l'accueil indique la date de la dernière synchronisation Garmin, ou la raison de l'échec.
+- Après connexion, la page « Importer » indique la date de la dernière synchronisation Garmin, ou la raison de l'échec.
 - `docker compose logs app` ne montre pas d'erreur.

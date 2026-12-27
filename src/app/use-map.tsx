@@ -36,8 +36,15 @@ export function fit({ map, lib }: Ready, positions: Position[], animate = false)
   if (!positions.length) return;
   const bounds = new lib.LngLatBounds(positions[0], positions[0]);
   for (const p of positions) bounds.extend(p);
-  map.fitBounds(bounds, { padding: 48, maxZoom: 15, animate });
+  map.fitBounds(bounds, { padding: { top: 72, right: 72, bottom: 44, left: 36 }, maxZoom: 15, animate });
 }
+
+const FRENCH = {
+  "CooperativeGesturesHandler.WindowsHelpText": "Ctrl + molette pour zoomer", "CooperativeGesturesHandler.MacHelpText": "⌘ + molette pour zoomer",
+  "CooperativeGesturesHandler.MobileHelpText": "Déplace la carte avec deux doigts", "FullscreenControl.Enter": "Plein écran", "FullscreenControl.Exit": "Quitter le plein écran",
+  "NavigationControl.ZoomIn": "Zoomer", "NavigationControl.ZoomOut": "Dézoomer", "NavigationControl.ResetBearing": "Remettre le nord en haut",
+  "Popup.Close": "Fermer", "AttributionControl.ToggleAttribution": "Afficher les sources",
+};
 
 /** `ignKey` : clé IGN personnelle pour la TOP25. Sans elle, ou si l'IGN la refuse, le fond est le Plan IGN. */
 export function useMap(ignKey: string | null) {
@@ -56,9 +63,10 @@ export function useMap(ignKey: string | null) {
       const m = map = new lib.Map({
         container: container.current, style: style(ignKey), bounds: FRANCE, fitBoundsOptions: { padding: 16 }, maxZoom: 18,
         // À la souris, la molette seule zoome. Au doigt, il en faut deux, sinon la carte bloquerait le défilement de la page.
-        cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
+        locale: FRENCH, cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
       });
       m.addControl(new lib.NavigationControl());
+      m.addControl(new lib.FullscreenControl());
       m.addControl(new lib.ScaleControl());
       if (ignKey) {
         const onError = (e: object) => {
@@ -82,19 +90,19 @@ export function useMap(ignKey: string | null) {
   }, [ready, photo, slopes]);
 
   const view = (
-    <>
-      <div className="controls">
-        <label>Fond
-          <select value={photo ? "photo" : "plan"} onChange={(e) => setPhoto(e.target.value === "photo")}>
-            <option value="plan">{ignKey && !refused ? "Carte IGN TOP25" : "Plan IGN"}</option><option value="photo">Photos aériennes</option>
-          </select>
-        </label>
-        <label><input type="checkbox" checked={slopes} onChange={(e) => setSlopes(e.target.checked)} />Pentes à plus de 30°</label>
+    <div className="map">
+      <div ref={container}>
+        <div className="layers">
+          <div role="group" aria-label="Fond de carte">
+            <button type="button" aria-pressed={!photo} onClick={() => setPhoto(false)}>{ignKey && !refused ? "TOP25" : "Plan IGN"}</button>
+            <button type="button" aria-pressed={photo} onClick={() => setPhoto(true)}>Photo</button>
+          </div>
+          <button type="button" aria-pressed={slopes} onClick={() => setSlopes(!slopes)}>Pentes &gt; 30°</button>
+        </div>
       </div>
-      {refused && <p role="alert">L'IGN a refusé la clé de la carte TOP25. Le Plan IGN est affiché à la place.</p>}
-      {failed && <p role="alert">La carte n'a pas pu s'afficher dans ce navigateur.</p>}
-      <div className="map"><div ref={container} /></div>
-    </>
+      {refused && <p className="alert" role="alert">L'IGN a refusé la clé de la carte TOP25. Le Plan IGN est affiché à la place.</p>}
+      {failed && <p className="alert" role="alert">La carte n'a pas pu s'afficher dans ce navigateur.</p>}
+    </div>
   );
   return { ready, view };
 }

@@ -20,7 +20,7 @@ Pour l'installer sur un serveur, voir [DEPLOIEMENT.md](DEPLOIEMENT.md).
 - `npm run garmin:sync` récupère toutes les sorties avec la clé personnelle Garmin (créée dans les
   [réglages de Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken)) et affiche la date de la plus ancienne.
 - `npm run import -- <fichiers ou dossiers>` accepte les FIT, les GPX et l'archive ZIP de l'export complet Garmin.
-- Les deux se font aussi depuis la page d'accueil. Relancer un import ne crée pas de doublon.
+- Les deux se font aussi depuis la page « Importer ». Relancer un import ne crée pas de doublon.
 - Quand l'application tourne, elle synchronise Garmin toutes les 6 heures (`GARMIN_SYNC_HOURS`).
 
 Les points GPX isolés et les photos (JPEG, PNG, WebP) s'ajoutent depuis la page d'une sortie.
