@@ -3,29 +3,32 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { activities } from "@/lib/db/schema";
-import { isMeasure, MEASURES, type Measure } from "@/lib/measures";
+import { isMeasure, MEASURES, measuresFor, type Measure } from "@/lib/measures";
+import { fmtM } from "@/lib/format";
 import { requireLogin } from "@/lib/session";
-import { countsAscent, isSport, SPORTS, type Sport } from "@/lib/sports";
+import { isSport, SPORTS, type Sport } from "@/lib/sports";
 import { buckets, isPeriod, label, PERIODS, periodStart, shift, sum, type Outing, type Period, type Totals } from "@/lib/stats";
 import { Bars } from "./bars";
 
 export const metadata: Metadata = { title: "Dashboard" };
-const keys = Object.keys(MEASURES) as Measure[];
 const sports = Object.keys(SPORTS) as Sport[];
 const CURRENT = { semaine: "Cette semaine", mois: "Ce mois-ci", annee: "Cette année", total: "Depuis le début" };
 /** Libellés courts, pour tenir à quatre de front sur téléphone. */
-const SHORT = { distance: "Distance", denivele: "D+", duree: "Durée", sorties: "Sorties" };
-const SHORT_TILE = { ...SHORT, denivele: "Dénivelé positif" };
-const cells = (t: Totals) => keys.map((k) => <td key={k} data-l={SHORT[k]}>{k === "sorties" ? t.count : MEASURES[k].format(t[MEASURES[k].key])}</td>);
-const heads = keys.map((k) => <th key={k}>{MEASURES[k].label}</th>);
+const SHORT = { distance: "Distance", denivele: "D+", descente: "D−", duree: "Durée", sorties: "Sorties" };
+const SHORT_TILE = { ...SHORT, denivele: "Dénivelé positif", descente: "Dénivelé négatif" };
+const cells = (t: Totals, keys: Measure[]) => keys.map((k) => <td key={k} data-l={SHORT[k]}>{k === "sorties" ? t.count : MEASURES[k].format(t[MEASURES[k].key])}</td>);
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   await requireLogin();
   const q = await searchParams;
   const period: Period = isPeriod(q.par) ? q.par : "mois";
-  const measure: Measure = isMeasure(q.mesure) ? q.mesure : "distance";
   const sport = isSport(q.sport) ? q.sport : null;
+  const keys = measuresFor(sport);
+  const asked: Measure = isMeasure(q.mesure) ? q.mesure : "distance";
+  // En changeant de sport, la montée devient la descente et inversement.
+  const measure = keys.includes(asked) ? asked : keys[1];
+  const heads = keys.map((k) => <th key={k}>{MEASURES[k].label}</th>);
   const back = Math.min(1000, Math.max(0, Math.trunc(Number(q.recul)) || 0));
   const href = (change: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -34,7 +37,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   };
 
   const rows = await db().select({
-    startedAt: activities.startedAt, sport: activities.sport, distanceM: activities.distanceM, ascentM: activities.ascentM, durationS: activities.durationS,
+    startedAt: activities.startedAt, sport: activities.sport, distanceM: activities.distanceM, ascentM: activities.ascentM, descentM: activities.descentM, durationS: activities.durationS,
   }).from(activities);
   const all: Outing[] = rows.map((r) => ({ ...r, sport: isSport(r.sport) ? r.sport : "autre" }));
   if (!all.length) return <div className="page"><div className="blank"><h1>Dashboard</h1><p className="muted">Aucune sortie pour l'instant : importe-les pour voir tes statistiques.</p><Link className="cta" href="/importer">Importer mes sorties</Link></div></div>;
@@ -76,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </Link></li>
           ))}
         </ul>
-        {outings.some((o) => !countsAscent(o.sport)) && <p className="muted">Le ski alpin ne compte pas dans le dénivelé positif.</p>}
+        {!sport && present.includes("ski_alpin") && <p className="muted">Ski alpin, {CURRENT[period].toLowerCase()} : {fmtM(now.bySport.ski_alpin?.descentM ?? 0)} de dénivelé négatif, à part du dénivelé positif.</p>}
 
         {period !== "total" && <>
           <section className="card">
@@ -95,13 +98,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </section>
           <section className="card"><h2>Détail</h2><table>
             <thead><tr><th>Période</th>{heads}</tr></thead>
-            <tbody>{[...list].reverse().map((b) => <tr key={b.start}><td>{label(b.start, period).long}</td>{cells(b.total)}</tr>)}</tbody>
+            <tbody>{[...list].reverse().map((b) => <tr key={b.start}><td>{label(b.start, period).long}</td>{cells(b.total, keys)}</tr>)}</tbody>
           </table></section>
         </>}
 
         {period === "total" && !sport && <section className="card"><h2>Par sport</h2><table>
           <thead><tr><th>Sport</th>{heads}</tr></thead>
-          <tbody>{present.map((s) => <tr key={s}><td><span className="dot" style={{ background: `var(--sport-${s})` }} />{SPORTS[s]}</td>{cells(now.bySport[s]!)}</tr>)}</tbody>
+          <tbody>{present.map((s) => <tr key={s}><td><span className="dot" style={{ background: `var(--sport-${s})` }} />{SPORTS[s]}</td>{cells(now.bySport[s]!, keys)}</tr>)}</tbody>
         </table></section>}
       </div>
     </>

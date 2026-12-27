@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { buckets, label, periodStart, shift, sum, type Outing } from "../src/lib/stats.ts";
 import { ticks } from "../src/lib/ticks.ts";
 
-const outing = (at: string, sport: Outing["sport"], distanceM: number | null = 1000): Outing => ({ startedAt: new Date(at), sport, distanceM, ascentM: 100, durationS: 60 });
+const outing = (at: string, sport: Outing["sport"], distanceM: number | null = 1000): Outing => ({ startedAt: new Date(at), sport, distanceM, ascentM: 100, descentM: 80, durationS: 60 });
 
 test("périodes à l'heure de Paris, semaines du lundi au dimanche", () => {
   // 23 h 30 UTC le 31 décembre : déjà le 1er janvier à Paris, un vendredi.
@@ -29,8 +29,8 @@ test("totaux par période et par sport, périodes vides comprises", () => {
 
 test("le ski alpin compte partout sauf dans le dénivelé positif", () => {
   const { total, bySport } = sum([outing("2026-02-03T08:00:00Z", "ski_alpin"), outing("2026-02-04T08:00:00Z", "ski_rando")]);
-  assert.deepEqual(total, { count: 2, distanceM: 2000, ascentM: 100, durationS: 120 });
-  assert.deepEqual([bySport.ski_alpin?.ascentM, bySport.ski_alpin?.distanceM, bySport.ski_rando?.ascentM], [0, 1000, 100]);
+  assert.deepEqual(total, { count: 2, distanceM: 2000, ascentM: 100, descentM: 160, durationS: 120 });
+  assert.deepEqual([bySport.ski_alpin?.ascentM, bySport.ski_alpin?.descentM, bySport.ski_rando?.ascentM], [0, 80, 100]);
 });
 
 test("libellés et graduations", () => {

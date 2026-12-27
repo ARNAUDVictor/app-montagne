@@ -46,7 +46,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <div className="head">
         <div>
           <h1>Mes sorties</h1>
-          <p className="muted">{plural(total.count, "sortie", "sorties")}{sport && !countsAscent(sport) ? " et " : ", "}{fmtKm(total.distanceM)}{(!sport || countsAscent(sport)) && ` et ${fmtM(total.ascentM)} de montée`}</p>
+          <p className="muted">{plural(total.count, "sortie", "sorties")}, {fmtKm(total.distanceM)} et {sport && !countsAscent(sport) ? `${fmtM(total.descentM)} de descente` : `${fmtM(total.ascentM)} de montée`}</p>
         </div>
         {alert}
         <ul className="filters" aria-label="Filtrer par sport">

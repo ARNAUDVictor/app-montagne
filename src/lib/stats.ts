@@ -4,8 +4,8 @@ export const PERIODS = { semaine: "Semaine", mois: "Mois", annee: "Année", tota
 export type Period = keyof typeof PERIODS;
 export const isPeriod = (v: unknown): v is Period => typeof v === "string" && Object.hasOwn(PERIODS, v);
 
-export type Outing = { startedAt: Date; sport: Sport; distanceM: number | null; ascentM: number | null; durationS: number | null };
-export type Totals = { count: number; distanceM: number; ascentM: number; durationS: number };
+export type Outing = { startedAt: Date; sport: Sport; distanceM: number | null; ascentM: number | null; descentM: number | null; durationS: number | null };
+export type Totals = { count: number; distanceM: number; ascentM: number; descentM: number; durationS: number };
 export type Bucket = { start: string; total: Totals; bySport: Partial<Record<Sport, Totals>> };
 
 const paris = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -30,9 +30,9 @@ export function shift(start: string, period: Exclude<Period, "total">, n: number
   return iso(d.getTime());
 }
 
-export const empty = (): Totals => ({ count: 0, distanceM: 0, ascentM: 0, durationS: 0 });
+export const empty = (): Totals => ({ count: 0, distanceM: 0, ascentM: 0, descentM: 0, durationS: 0 });
 function add(t: Totals, o: Outing) {
-  t.count++; t.distanceM += o.distanceM ?? 0; t.durationS += o.durationS ?? 0;
+  t.count++; t.distanceM += o.distanceM ?? 0; t.descentM += o.descentM ?? 0; t.durationS += o.durationS ?? 0;
   if (countsAscent(o.sport)) t.ascentM += o.ascentM ?? 0;
 }
 export function sum(outings: Outing[]): Pick<Bucket, "total" | "bySport"> {
