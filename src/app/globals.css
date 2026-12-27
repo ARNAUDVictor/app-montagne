@@ -1,5 +1,7 @@
 :root { color-scheme: light dark; --line: light-dark(#d5dbd8, #37413d); --muted: light-dark(#56625d, #a3afa9); --accent: light-dark(#1f6148, #7cc7a5);
-  --sport-rando: light-dark(#00b894, #00a888); --sport-ski_rando: light-dark(#257de0, #338ced); --sport-chasse: light-dark(#f47230, #e76624); --sport-autre: light-dark(#666, #9c9c9c); }
+  --sport-rando: light-dark(#00b894, #00a888); --sport-ski_rando: light-dark(#257de0, #338ced);
+  --sport-trail: light-dark(#f2a600, #d28e05); --sport-course: light-dark(#ee7fac, #e24d8b); --sport-raquettes: light-dark(#008a17, #0aac23);
+  --sport-ski_alpin: light-dark(#ec4647, #eb6263); --sport-velo: light-dark(#6a4ce2, #9887ef); --sport-chasse: light-dark(#f47230, #e76624); --sport-autre: light-dark(#666, #9c9c9c); }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: light-dark(#fbfcfb, #141917); color: light-dark(#17201c, #e6ece9); }
 main { max-width: 60rem; margin: 0 auto; padding: .5rem 1rem 4rem; }

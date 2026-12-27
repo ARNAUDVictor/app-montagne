@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { after, before, beforeEach, test } from "node:test";
 import { Encoder, Profile } from "@garmin/fitsdk";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import sharp from "sharp";
 import { db, pool } from "../src/lib/db/index.ts";
@@ -34,6 +34,15 @@ const gpx = (body: string) => strToU8(`<?xml version="1.0"?><gpx version="1.1" c
 const wpts = gpx(`<wpt lat="45.12" lon="6.41"><ele>1800</ele><time>2026-02-14T08:00:00Z</time><name>Tir &amp; 1</name><desc>Vent faible</desc></wpt><wpt lat="45.13" lon="6.42"/>`);
 const trk = gpx(`<trk><name>Tour du lac</name><type>hiking</type><trkseg><trkpt lat="45" lon="6"><ele>1000</ele><time>2026-07-01T06:00:00Z</time></trkpt><trkpt lat="45.01" lon="6"><ele>1100</ele><time>2026-07-01T07:00:00Z</time></trkpt></trkseg></trk>`);
 
+const CASES: Record<string, string> = {
+  backcountry_skiing: "ski_rando", backcountry_snowboarding: "ski_rando", hiking: "rando", "hiking trail": "rando", "hunting huntingWithDogs": "chasse",
+  trail_running: "trail", "running trail": "trail", Trail: "trail",
+  running: "course", treadmill_running: "course", "running street": "course", ultra_run: "course", "Course à pied": "course", "Course a pied": "course",
+  snow_shoe: "raquettes", snowshoeing: "raquettes", resort_skiing: "ski_alpin", resort_skiing_snowboarding_ws: "ski_alpin", alpineSkiing: "ski_alpin", "alpineSkiing resort": "ski_alpin",
+  cycling: "velo", mountain_biking: "velo", "cycling mountain": "velo", e_bike_fitness: "velo", eBiking: "velo", virtual_ride: "velo", VTT: "velo",
+  motorcycling: "autre", "transition bikeToRunTransition": "autre", cross_country_skiing_ws: "autre", mountaineering: "autre", walking: "autre", horseback_riding: "autre", "": "autre",
+};
+
 const wipe = async () => { await db().delete(activities); await rm(process.env.DATA_DIR!, { recursive: true, force: true }); };
 before(() => assert.match(process.env.DATABASE_URL!, /_test$/, "les tests vident la base : elle doit finir par _test"));
 beforeEach(wipe);
@@ -54,8 +63,20 @@ test("FIT qui n'est pas une sortie, et fichier abîmé", () => {
 });
 
 test("sports reconnus", () => {
-  const cases = { backcountry_skiing: "ski_rando", hiking: "rando", "hunting huntingWithDogs": "chasse", resort_skiing: "autre", alpineSkiing: "autre", "": "autre" };
-  for (const [raw, sport] of Object.entries(cases)) assert.equal(toSport(raw), sport, raw);
+  for (const [raw, sport] of Object.entries(CASES)) assert.equal(toSport(raw), sport, raw);
+});
+
+test("migration : reclasse les sorties « autre » comme un nouvel import, sans toucher aux sports choisis", async () => {
+  const row = (sourceSport: string | null, sport: string, i: number) => ({ name: "x", sport, sourceSport, startedAt: new Date(START.getTime() + i * 3_600_000) });
+  const raws = Object.keys(CASES);
+  await db().insert(activities).values([
+    ...raws.map((raw, i) => row(raw, "autre", i)), row(null, "autre", 1000), row("trail_running", "chasse", 1001), row("cycling", "rando", 1002),
+  ]);
+  await db().execute(sql.raw(await readFile("drizzle/0003_nouveaux_sports.sql", "utf8")));
+  const got = (await db().select().from(activities).orderBy(activities.startedAt)).map((a) => a.sport);
+  // Un sport déjà reconnu avant et rangé dans « autre » l'a été à la main.
+  const old = new Set(["rando", "ski_rando", "chasse"]);
+  assert.deepEqual(got, [...raws.map((raw) => old.has(CASES[raw]) ? "autre" : CASES[raw]), "autre", "chasse", "rando"]);
 });
 
 test("dénivelé : le bruit ne compte pas", () => assert.deepEqual(climb([100, 102, 99, 101, 110, 100]), { ascentM: 10, descentM: 10 }));
