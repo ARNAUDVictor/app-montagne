@@ -25,9 +25,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const period: Period = isPeriod(q.par) ? q.par : "mois";
   const sport = isSport(q.sport) ? q.sport : null;
   const keys = measuresFor(sport);
-  const asked: Measure = isMeasure(q.mesure) ? q.mesure : "distance";
   // En changeant de sport, la montée devient la descente et inversement.
-  const measure = keys.includes(asked) ? asked : keys[1];
+  const measure: Measure = isMeasure(q.mesure) && keys.includes(q.mesure) ? q.mesure : keys[0];
   const heads = keys.map((k) => <th key={k}>{MEASURES[k].label}</th>);
   const back = Math.min(1000, Math.max(0, Math.trunc(Number(q.recul)) || 0));
   const href = (change: Record<string, string | null>) => {
