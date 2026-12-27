@@ -1,0 +1,11 @@
+[Unit]
+Description=Mise en ligne automatique d'app-montagne
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Pour lire /root/.docker/config.json si l'image est privée.
+Environment=HOME=/root
+ExecStart=/usr/local/sbin/app-montagne-deploiement
+TimeoutStartSec=20min

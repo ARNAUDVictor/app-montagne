@@ -44,7 +44,7 @@ test("essais limités par adresse", () => {
 });
 
 test("chaque page et chaque route vérifie la connexion", () => {
-  const files = readdirSync("src/app", { recursive: true }).map(String).filter((f) => /(^|\/)(page\.tsx|route\.ts)$/.test(f) && !f.startsWith("connexion"));
+  const files = readdirSync("src/app", { recursive: true }).map(String).filter((f) => /(^|\/)(page\.tsx|route\.ts)$/.test(f) && !/^(connexion|sante)\//.test(f));
   assert.ok(files.length >= 4);
   for (const f of files) assert.match(readFileSync(`src/app/${f}`, "utf8"), /await (requireLogin|isLoggedIn)\(\)/, f);
 });

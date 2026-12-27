@@ -1,0 +1,9 @@
+[Unit]
+Description=Recherche d'une nouvelle version d'app-montagne toutes les 5 minutes
+
+[Timer]
+OnBootSec=7min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

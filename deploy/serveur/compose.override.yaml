@@ -1,0 +1,36 @@
+# Réglages propres au serveur, complètent le compose.yaml du dépôt sans le modifier.
+services:
+  app:
+    # Version tenue à jour dans .env par app-montagne-deploiement.
+    image: ${APP_IMAGE:-app-montagne-app}
+    ports: !reset []
+    networks:
+      sortie: {}
+      donnees: {}
+      front:
+        aliases: [app-montagne]
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &journaux
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  db:
+    networks: [donnees]
+    pids_limit: 256
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    logging: *journaux
+
+networks:
+  # Accès à Internet pour Garmin, réservé à l'app.
+  sortie: {}
+  # Entre l'app et sa base, sans Internet.
+  donnees:
+    internal: true
+  # Partagé avec le seul proxy, créé par : docker network create --internal app-montagne_front
+  front:
+    name: app-montagne_front
+    external: true
