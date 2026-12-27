@@ -6,7 +6,7 @@ import { SPORTS, type Sport } from "@/lib/sports";
 import { ticks } from "@/lib/ticks";
 
 export type Bar = { key: string; short: string; long: string; total: number; parts: { sport: Sport; value: number }[] };
-const H = 260, LEFT = 44, TOP = 12, BOTTOM = 26, GAP = 2;
+const LEFT = 48, TOP = 12, BOTTOM = 26, GAP = 2;
 
 /** Segment du haut : coins arrondis en haut seulement. */
 function topRounded(x: number, y: number, w: number, h: number) {
@@ -17,10 +17,10 @@ function topRounded(x: number, y: number, w: number, h: number) {
 export function Bars({ bars, measure }: { bars: Bar[]; measure: Measure }) {
   const m = MEASURES[measure];
   const svg = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(900);
+  const [{ width, H }, setSize] = useState({ width: 900, H: 260 });
   const [active, setActive] = useState<number | null>(null);
   useEffect(() => {
-    const watch = new ResizeObserver(([e]) => setWidth(Math.max(240, e.contentRect.width)));
+    const watch = new ResizeObserver(([e]) => setSize({ width: Math.max(240, e.contentRect.width), H: Math.max(200, e.contentRect.height) }));
     if (svg.current) watch.observe(svg.current);
     return () => watch.disconnect();
   }, []);
@@ -30,7 +30,7 @@ export function Bars({ bars, measure }: { bars: Bar[]; measure: Measure }) {
   const step = steps[1] ?? top;
   const max = Math.ceil(top / step - 1e-9) * step;
   if (steps.at(-1)! < max) steps.push(max);
-  const band = (width - LEFT) / bars.length, w = Math.min(24, band * 0.62);
+  const band = (width - LEFT) / bars.length, w = Math.min(44, band * 0.62);
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
   const every = Math.ceil(44 / band);
   const shown = active === null ? undefined : bars[active];
