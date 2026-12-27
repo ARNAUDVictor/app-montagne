@@ -1,3 +1,4 @@
+import { isAnimal } from "./animals.ts";
 import { parseGpxPoints } from "./import/gpx.ts";
 import { addPoints, importFiles } from "./import/save.ts";
 import { ImportError } from "./import/types.ts";
@@ -19,12 +20,13 @@ export async function receiveOutings(form: FormData): Promise<Report> {
 }
 
 export async function receivePoints(activityId: number, form: FormData): Promise<Report> {
-  const kind = form.get("kind"), files = uploads(form);
+  const kind = form.get("kind"), animal = form.get("animal") || null, files = uploads(form);
   if (!isPointKind(kind) || !files.length) throw new ImportError("Choisis un fichier GPX.");
+  if (animal !== null && !isAnimal(animal)) throw new ImportError("Animal inconnu.");
   let added = 0;
   const errors: string[] = [];
   for (const f of files) {
-    try { added += await addPoints(activityId, parseGpxPoints((await read(f)).bytes), kind); }
+    try { added += await addPoints(activityId, parseGpxPoints((await read(f)).bytes), kind, animal); }
     catch (e) { if (!(e instanceof ImportError)) throw e; errors.push(`${f.name} : ${e.message}`); }
   }
   return { message: `${plural(added, "point ajouté", "points ajoutés")}.`, errors };

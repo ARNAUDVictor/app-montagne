@@ -9,6 +9,7 @@ import { requireLogin } from "@/lib/session";
 import { isSport, SPORTS, type Sport } from "@/lib/sports";
 import { buckets, isPeriod, label, PERIODS, periodStart, shift, sum, type Outing, type Period, type Totals } from "@/lib/stats";
 import { Bars } from "./bars";
+import { Hunting } from "./hunting";
 
 export const metadata: Metadata = { title: "Dashboard" };
 const sports = Object.keys(SPORTS) as Sport[];
@@ -80,6 +81,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           ))}
         </ul>
         {!sport && present.includes("ski_alpin") && <p className="muted">Ski alpin, {CURRENT[period].toLowerCase()} : {fmtM(now.bySport.ski_alpin?.descentM ?? 0)} de dénivelé négatif, à part du dénivelé positif.</p>}
+
+        {sport === "chasse" && <Hunting asked={Number(q.saison)} href={(saison) => href({ saison })} />}
 
         {period !== "total" && <>
           <section className="card">

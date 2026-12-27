@@ -5,16 +5,19 @@ import { Encoder, Profile } from "@garmin/fitsdk";
 import { eq, sql } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import sharp from "sharp";
+import { ANIMALS } from "../src/lib/animals.ts";
 import { db, pool } from "../src/lib/db/index.ts";
 import { activities, photos, points, tracks } from "../src/lib/db/schema.ts";
 import { GarminClient } from "../src/lib/garmin/client.ts";
 import { syncGarmin } from "../src/lib/garmin/sync.ts";
+import { groundAltitude } from "../src/lib/elevation.ts";
 import { parseFit } from "../src/lib/import/fit.ts";
 import { climb } from "../src/lib/import/geo.ts";
 import { parseGpx, parseGpxPoints } from "../src/lib/import/gpx.ts";
-import { addPoints, importFiles, setPointKind } from "../src/lib/import/save.ts";
+import { addPoints, createPoint, deletePoint, importFiles, setPoint, setShot } from "../src/lib/import/save.ts";
 import { addPhoto, linkPhoto, readPhoto } from "../src/lib/photos.ts";
 import { toSport } from "../src/lib/sports.ts";
+import { receivePoints } from "../src/lib/uploads.ts";
 
 const START = new Date("2026-02-14T07:30:00Z");
 const semi = (deg: number) => Math.round((deg * 2 ** 31) / 180);
@@ -130,21 +133,133 @@ test("points de tir réservés aux sorties de chasse", async () => {
   await assert.rejects(addPoints(a.id, parseGpxPoints(wpts), "tir"), /réservés aux sorties de chasse/);
   assert.equal(await addPoints(a.id, parseGpxPoints(wpts), "autre"), 2);
   const [p, q] = await db().select().from(points).orderBy(points.id);
-  await assert.rejects(setPointKind(p.id, "tir"), /réservés aux sorties de chasse/);
+  await assert.rejects(setPoint(p.id, "tir", null), /réservés aux sorties de chasse/);
   assert.deepEqual(await kinds(), ["autre", "autre"]);
 
   await setSport("chasse");
-  await setPointKind(p.id, "tir");
+  await setPoint(p.id, "tir", null);
   assert.deepEqual(await kinds(), ["tir", "autre"]);
 
   // Changer de sport ne perd pas les points déjà enregistrés, mais n'en permet pas de nouveaux.
   await setSport("rando");
-  await setPointKind(p.id, "tir");
-  await assert.rejects(setPointKind(q.id, "tir"), /réservés/);
+  await setPoint(p.id, "tir", null);
+  await assert.rejects(setPoint(q.id, "tir", null), /réservés/);
   assert.deepEqual(await kinds(), ["tir", "autre"]);
-  await setPointKind(p.id, "autre");
+  await setPoint(p.id, "autre", null);
   assert.deepEqual(await kinds(), ["autre", "autre"]);
-  await assert.rejects(setPointKind(999_999, "autre"), /n'existe plus/);
+  await assert.rejects(setPoint(999_999, "autre", null), /n'existe plus/);
+});
+
+test("animal d'un point : réservé à la chasse, conservé si le sport change", async () => {
+  await importFiles([{ name: "a.fit", bytes: fit() }]);
+  const [a] = await db().select().from(activities);
+  const setSport = (sport: string) => db().update(activities).set({ sport }).where(eq(activities.id, a.id));
+  const animals = async () => (await db().select().from(points).orderBy(points.id)).map((p) => p.animal);
+  await assert.rejects(addPoints(a.id, parseGpxPoints(wpts), "autre", "cerf_male"), /que sur une sortie de chasse/);
+  await setSport("chasse");
+  await addPoints(a.id, parseGpxPoints(wpts), "tir", "cerf_male");
+  const [p, q] = await db().select().from(points).orderBy(points.id);
+  await setPoint(p.id, "tir", "sanglier_petit");
+  await setPoint(q.id, "autre", null);
+  assert.deepEqual(await animals(), ["sanglier_petit", null]);
+  await setSport("rando");
+  await setPoint(p.id, "autre", "sanglier_petit");
+  await assert.rejects(setPoint(q.id, "autre", "cerf_petit"), /que sur une sortie de chasse/);
+  assert.deepEqual(await animals(), ["sanglier_petit", null]);
+});
+
+test("tir : relié au point de l'animal, automatiquement s'il est seul", async () => {
+  await importFiles([{ name: "a.fit", bytes: fit() }, { name: "b.gpx", bytes: trk }]);
+  const [a, b] = await db().select().from(activities).orderBy(activities.id);
+  await db().update(activities).set({ sport: "chasse" });
+  const at = (name: string) => [{ name, lat: 45, lon: 6, altM: null, recordedAt: null, note: null }];
+  const from = async () => Object.fromEntries((await db().select().from(points)).map((p) => [p.name, p.shotFromId]));
+  const id = async (name: string) => (await db().select().from(points).where(eq(points.name, name)))[0].id;
+  await addPoints(a.id, at("cerf"), "animal", "cerf_male");
+  assert.equal((await from()).cerf, null);
+  await addPoints(a.id, at("tir1"), "tir");
+  const tir1 = await id("tir1"), cerf = await id("cerf");
+  assert.equal((await from()).cerf, tir1);
+
+  // Avec plusieurs tirs, c'est à l'utilisateur de choisir ; un tir d'une autre sortie est refusé.
+  await addPoints(a.id, at("tir2"), "tir");
+  await addPoints(a.id, at("laie"), "animal");
+  await addPoints(b.id, at("ailleurs"), "tir");
+  assert.equal((await from()).laie, null);
+  const laie = await id("laie"), tir2 = await id("tir2");
+  await setPoint(laie, "animal", null, tir2);
+  await assert.rejects(setPoint(laie, "animal", null, await id("ailleurs")), /n'existe plus dans cette sortie/);
+  await assert.rejects(setPoint(laie, "animal", null, cerf), /n'existe plus dans cette sortie/);
+  await setPoint(laie, "animal", "sanglier_femelle");
+  assert.deepEqual([(await from()).cerf, (await from()).laie], [tir1, tir2]);
+
+  // Ce qui a été saisi sur un point de tir suit l'animal qu'on lui relie ensuite.
+  await addPoints(a.id, at("tir3"), "tir");
+  const tir3 = await id("tir3"), details = async (name: string) => { const [p] = await db().select().from(points).where(eq(points.name, name)); return [p.hit, p.weapon, p.rounds]; };
+  await setShot(tir3, { hit: false, weapon: "Tikka", rounds: 2 });
+  await setPoint(cerf, "animal", "cerf_male", tir3);
+  assert.deepEqual([await details("cerf"), await details("tir3")], [[false, "Tikka", 2], [null, null, null]]);
+  await setPoint(cerf, "animal", "cerf_male", tir1);
+  assert.deepEqual(await details("cerf"), [false, "Tikka", 2]);
+  await setPoint(tir3, "autre", null);
+  await assert.rejects(setShot(tir3, { hit: true, weapon: null, rounds: null }), /n'existe plus/);
+
+  // Un point qui n'est plus un tir n'est plus relié à rien.
+  await setPoint(tir2, "autre", null);
+  assert.equal((await from()).laie, null);
+});
+
+test("point posé sur la carte : nom, altitude, tir relié, suppression", async () => {
+  await importFiles([{ name: "a.fit", bytes: fit() }]);
+  const [a] = await db().select().from(activities);
+  const at = { lat: 45.1, lon: 6.4, altM: 1500, name: " ", animal: null };
+  const all = () => db().select().from(points).orderBy(points.id);
+  await assert.rejects(createPoint(a.id, { ...at, kind: "tir" }), /réservés/);
+  await assert.rejects(createPoint(a.id, { ...at, lat: NaN, kind: "autre" }), /Touche d'abord/);
+  await db().update(activities).set({ sport: "chasse" });
+  await createPoint(a.id, { ...at, kind: "tir" });
+  await createPoint(a.id, { ...at, kind: "tir", name: "Mirador" });
+  await createPoint(a.id, { ...at, kind: "tir" });
+  const [t1, t2, t3] = await all();
+  assert.deepEqual([t1.name, t2.name, t3.name], ["Tir 1", "Mirador", "Tir 2"]);
+  await setShot(t2.id, { hit: true, weapon: "Tikka", rounds: 1 });
+  await createPoint(a.id, { ...at, kind: "animal", animal: "cerf_male", shotFromId: t2.id });
+  await assert.rejects(createPoint(a.id, { ...at, kind: "animal", shotFromId: 999_999 }), /n'existe plus/);
+  let animal = (await all())[3];
+  assert.deepEqual([animal.name, animal.shotFromId, animal.hit, animal.weapon], ["Animal 1", t2.id, true, "Tikka"]);
+
+  const jpg = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#468" } }).jpeg().toBuffer();
+  await addPhoto(a.id, t2.id, "vue.jpg", jpg);
+  await deletePoint(t2.id);
+  animal = (await all())[2];
+  assert.deepEqual([(await all()).length, animal.shotFromId, (await db().select().from(photos))[0].pointId], [3, null, null]);
+});
+
+test("altitude de l'IGN : absente ou en panne, le point reste possible", async () => {
+  const reply = (r: () => Response) => (async () => r()) as unknown as typeof fetch;
+  assert.equal(await groundAltitude(45, 6, reply(() => Response.json({ elevations: [2438.42] }))), 2438.42);
+  assert.equal(await groundAltitude(45, -30, reply(() => Response.json({ elevations: [-99999] }))), null);
+  assert.equal(await groundAltitude(45, 6, reply(() => new Response("", { status: 503 }))), null);
+  assert.equal(await groundAltitude(45, 6, reply(() => { throw new Error("réseau"); })), null);
+});
+
+test("envoi de points : l'animal est vérifié", async () => {
+  await importFiles([{ name: "a.fit", bytes: fit() }]);
+  const [a] = await db().select().from(activities);
+  await db().update(activities).set({ sport: "chasse" });
+  const send = (animal: string) => {
+    const form = new FormData();
+    form.set("kind", "tir"); form.set("animal", animal); form.set("files", new File([wpts as BlobPart], "p.gpx"));
+    return receivePoints(a.id, form);
+  };
+  await assert.rejects(send("../dragon"), /Animal inconnu/);
+  assert.equal((await send("chamois_femelle")).message, "2 points ajoutés.");
+  assert.deepEqual((await db().select().from(points)).map((p) => p.animal), ["chamois_femelle", "chamois_femelle"]);
+});
+
+test("chaque animal a son dessin", async () => {
+  assert.equal(Object.keys(ANIMALS).length, 12);
+  for (const a of Object.keys(ANIMALS)) assert.match(await readFile(`public/animaux/${a}.svg`, "utf8"), /^<svg /);
 });
 
 test("Garmin : pagination, jeton expiré, limite de débit, doublon et reprise après échec", async () => {

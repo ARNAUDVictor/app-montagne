@@ -2,17 +2,26 @@
 
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { isAnimal } from "@/lib/animals";
 import { db } from "@/lib/db";
 import { activities } from "@/lib/db/schema";
+import { groundAltitude } from "@/lib/elevation";
 import { runSync } from "@/lib/garmin/auto";
-import { setPointKind } from "@/lib/import/save";
+import { createPoint, deletePoint, setPoint, setShot } from "@/lib/import/save";
 import { ImportError } from "@/lib/import/types";
 import { linkPhoto } from "@/lib/photos";
+import { parseDetails } from "@/lib/shots";
 import { requireLogin } from "@/lib/session";
 import { isPointKind, isSport } from "@/lib/sports";
 import { plural, type State } from "@/lib/state";
 
-const pointIdOf = (v: FormDataEntryValue | null) => (v ? Number(v) : null);
+/** Les identifiants viennent du navigateur : rien d'autre qu'un entier ne doit atteindre la base. */
+function idOf(v: unknown): number {
+  const id = typeof v === "number" || typeof v === "string" ? Number(v) : NaN;
+  if (!Number.isSafeInteger(id) || id < 1) throw new ImportError("Demande inconnue.");
+  return id;
+}
+const pointIdOf = (v: FormDataEntryValue | null) => (v ? idOf(v) : null);
 
 async function guarded(run: () => Promise<State>): Promise<State> {
   await requireLogin();
@@ -40,23 +49,47 @@ export async function syncAction(): Promise<State> {
 }
 
 export async function linkPhotoAction(photoId: number, _: State, form: FormData): Promise<State> {
-  return guarded(async () => { await linkPhoto(photoId, pointIdOf(form.get("pointId"))); return { message: "Lien enregistré.", errors: [] }; });
+  return guarded(async () => { await linkPhoto(idOf(photoId), pointIdOf(form.get("pointId"))); return { message: "Lien enregistré.", errors: [] }; });
 }
 
 export async function sportAction(activityId: number, _: State, form: FormData): Promise<State> {
   return guarded(async () => {
     const sport = form.get("sport");
     if (!isSport(sport)) throw new ImportError("Sport inconnu.");
-    await db().update(activities).set({ sport }).where(eq(activities.id, activityId));
+    await db().update(activities).set({ sport }).where(eq(activities.id, idOf(activityId)));
     return { message: "Sport enregistré.", errors: [] };
   });
 }
 
-export async function pointKindAction(pointId: number, _: State, form: FormData): Promise<State> {
+function readPoint(form: FormData) {
+  const kind = form.get("kind"), animal = form.get("animal") || null;
+  if (!isPointKind(kind)) throw new ImportError("Type de point inconnu.");
+  if (animal !== null && !isAnimal(animal)) throw new ImportError("Animal inconnu.");
+  return { kind, animal, shotFromId: form.has("shotFrom") ? pointIdOf(form.get("shotFrom")) : undefined };
+}
+
+export async function createPointAction(activityId: number, _: State, form: FormData): Promise<State> {
   return guarded(async () => {
-    const kind = form.get("kind");
-    if (!isPointKind(kind)) throw new ImportError("Type de point inconnu.");
-    await setPointKind(pointId, kind);
-    return { message: "Type enregistré.", errors: [] };
+    const text = (k: string) => { const v = form.get(k); return typeof v === "string" ? v : ""; };
+    const point = readPoint(form), lat = parseFloat(text("lat")), lon = parseFloat(text("lon"));
+    const id = idOf(activityId), altM = await groundAltitude(lat, lon);
+    await createPoint(id, { ...point, lat, lon, altM, name: text("name") });
+    return { message: altM === null ? "Point enregistré, sans altitude : l'IGN ne l'a pas donnée." : "Point enregistré.", errors: [] };
   });
+}
+
+export async function deletePointAction(pointId: number): Promise<State> {
+  return guarded(async () => { await deletePoint(idOf(pointId)); return { message: "Point supprimé.", errors: [] }; });
+}
+
+export async function pointAction(pointId: number, _: State, form: FormData): Promise<State> {
+  return guarded(async () => {
+    const { kind, animal, shotFromId } = readPoint(form);
+    await setPoint(idOf(pointId), kind, animal, shotFromId);
+    return { message: "Point enregistré.", errors: [] };
+  });
+}
+
+export async function shotAction(pointId: number, _: State, form: FormData): Promise<State> {
+  return guarded(async () => { await setShot(idOf(pointId), parseDetails(form)); return { message: "Tir enregistré.", errors: [] }; });
 }

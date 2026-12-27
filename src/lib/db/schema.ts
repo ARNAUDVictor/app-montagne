@@ -1,4 +1,4 @@
-import { bigint, datetime, double, index, int, longtext, mysqlTable, text, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { type AnyMySqlColumn, bigint, boolean, datetime, double, index, int, longtext, mysqlTable, text, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /** Dates en UTC, distances et altitudes en mètres, durées en secondes. */
 export const activities = mysqlTable("activities", {
@@ -36,6 +36,14 @@ export const points = mysqlTable("points", {
   id: int().autoincrement().primaryKey(),
   activityId: int("activity_id").notNull().references(() => activities.id, { onDelete: "cascade" }),
   kind: varchar({ length: 16 }).notNull(),
+  /** Animal visé ou vu, pour les sorties de chasse (voir animals.ts). */
+  animal: varchar({ length: 32 }),
+  /** Pour le point de l'animal : le point d'où il a été tiré. */
+  shotFromId: int("shot_from_id").references((): AnyMySqlColumn => points.id, { onDelete: "set null" }),
+  /** Le tir : sur le point de l'animal, ou sur le point de tir s'il n'a pas d'animal relié. */
+  hit: boolean(),
+  weapon: varchar({ length: 64 }),
+  rounds: int(),
   name: varchar({ length: 255 }).notNull(),
   lat: double().notNull(),
   lon: double().notNull(),
