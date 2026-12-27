@@ -5,15 +5,15 @@ import { fmtKm, fmtM } from "@/lib/format";
 import { ticks } from "@/lib/ticks";
 import type { Sample } from "@/lib/track";
 
-const H = 176, LEFT = 48, RIGHT = 12, TOP = 10, BOTTOM = 24;
+const LEFT = 48, RIGHT = 12, TOP = 10, BOTTOM = 24;
 
 export function Profile({ samples, cursor, onCursor, summary }: {
   samples: Sample[]; cursor: number | null; onCursor: (i: number | null) => void; summary: string;
 }) {
   const svg = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(900);
+  const [{ width, H }, setSize] = useState({ width: 900, H: 176 });
   useEffect(() => {
-    const watch = new ResizeObserver(([e]) => setWidth(Math.max(200, e.contentRect.width)));
+    const watch = new ResizeObserver(([e]) => setSize({ width: Math.max(200, e.contentRect.width), H: Math.max(120, e.contentRect.height) }));
     if (svg.current) watch.observe(svg.current);
     return () => watch.disconnect();
   }, []);
