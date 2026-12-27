@@ -5,7 +5,7 @@ import { fmtKm, fmtM } from "@/lib/format";
 import { ticks } from "@/lib/ticks";
 import type { Sample } from "@/lib/track";
 
-const H = 176, LEFT = 52, RIGHT = 12, TOP = 10, BOTTOM = 24;
+const H = 176, LEFT = 48, RIGHT = 12, TOP = 10, BOTTOM = 24;
 
 export function Profile({ samples, cursor, onCursor, summary }: {
   samples: Sample[]; cursor: number | null; onCursor: (i: number | null) => void; summary: string;
@@ -50,12 +50,12 @@ export function Profile({ samples, cursor, onCursor, summary }: {
       <output>{current ? <><strong>{fmtM(current.alt)}</strong> <span className="muted">à {fmtKm(current.dist)}</span></> : <span className="muted">Altitude (m) selon la distance (km)</span>}</output>
       <svg ref={svg} viewBox={`0 0 ${width} ${H}`} role="slider" tabIndex={0} aria-label={summary}
         aria-valuemin={0} aria-valuemax={total} aria-valuenow={current?.dist ?? 0} aria-valuetext={current ? `${fmtM(current.alt)} à ${fmtKm(current.dist)}` : `De ${fmtM(min)} à ${fmtM(max)}`}
-        onPointerMove={move} onPointerDown={move} onPointerLeave={() => onCursor(null)} onKeyDown={key} onBlur={() => onCursor(null)}>
+        onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => e.pointerType === "mouse" && onCursor(null)} onKeyDown={key} onBlur={() => onCursor(null)}>
         {ticks(lo, hi, 4).map((v) => <g key={v}><line className="grid" x1={LEFT} x2={width - RIGHT} y1={y(v)} y2={y(v)} /><text x={LEFT - 8} y={y(v) + 4} textAnchor="end">{v.toLocaleString("fr-FR")}</text></g>)}
         {ticks(0, total / 1000, width < 500 ? 4 : 8).map((v) => <text key={v} x={x(v * 1000)} y={H - 6} textAnchor={x(v * 1000) > width - 24 ? "end" : "middle"}>{v.toLocaleString("fr-FR")}</text>)}
         <path className="area" d={`${path}L${x(total)},${H - BOTTOM}L${x(pts[0].dist)},${H - BOTTOM}Z`} />
         <path className="line" d={path} />
-        {current && <><line className="hair" x1={x(current.dist)} x2={x(current.dist)} y1={TOP} y2={H - BOTTOM} /><circle className="dot" r={5} cx={x(current.dist)} cy={y(current.alt)} /></>}
+        {current && <><line className="hair" x1={x(current.dist)} x2={x(current.dist)} y1={TOP} y2={H - BOTTOM} /><circle r={5} cx={x(current.dist)} cy={y(current.alt)} /></>}
       </svg>
     </div>
   );

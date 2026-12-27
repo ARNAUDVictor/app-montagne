@@ -6,7 +6,7 @@ import { SPORTS, type Sport } from "@/lib/sports";
 import { ticks } from "@/lib/ticks";
 
 export type Bar = { key: string; short: string; long: string; total: number; parts: { sport: Sport; value: number }[] };
-const H = 260, LEFT = 52, TOP = 12, BOTTOM = 26, GAP = 2;
+const H = 260, LEFT = 44, TOP = 12, BOTTOM = 26, GAP = 2;
 
 /** Segment du haut : coins arrondis en haut seulement. */
 function topRounded(x: number, y: number, w: number, h: number) {
@@ -32,11 +32,11 @@ export function Bars({ bars, measure }: { bars: Bar[]; measure: Measure }) {
   if (steps.at(-1)! < max) steps.push(max);
   const band = (width - LEFT) / bars.length, w = Math.min(24, band * 0.62);
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
-  const every = Math.ceil(46 / band);
+  const every = Math.ceil(44 / band);
   const shown = active === null ? undefined : bars[active];
   return (
     <div className="bars">
-      <svg ref={svg} viewBox={`0 0 ${width} ${H}`} role="group" aria-label={`${m.label} par période`} onPointerLeave={() => setActive(null)}>
+      <svg ref={svg} viewBox={`0 0 ${width} ${H}`} role="group" aria-label={`${m.label} par période`} onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}>
         {steps.map((v) => <g key={v} aria-hidden="true"><line className="grid" x1={LEFT} x2={width} y1={y(v)} y2={y(v)} /><text x={LEFT - 8} y={y(v) + 4} textAnchor="end">{v.toLocaleString("fr-FR")}</text></g>)}
         {bars.map((b, i) => {
           const x = LEFT + band * i + (band - w) / 2;
@@ -60,7 +60,7 @@ export function Bars({ bars, measure }: { bars: Bar[]; measure: Measure }) {
         <div className="tip" style={{ left: `clamp(0px, ${LEFT + band * (active! + 0.5) - 100}px, ${Math.max(0, width - 200)}px)` }}>
           <strong>{m.format(shown.total)}</strong><span className="muted">{shown.long}</span>
           {shown.parts.length > 1 && [...shown.parts].reverse().map((p) => (
-            <div key={p.sport}><span className="swatch" style={{ background: `var(--sport-${p.sport})` }} /><strong>{m.format(p.value)}</strong> {SPORTS[p.sport]}</div>
+            <div key={p.sport}><span className="dot" style={{ background: `var(--sport-${p.sport})` }} /><strong>{m.format(p.value)}</strong> {SPORTS[p.sport]}</div>
           ))}
         </div>
       )}
