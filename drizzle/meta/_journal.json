@@ -29,6 +29,13 @@
       "when": 1798321935780,
       "tag": "0003_nouveaux_sports",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798384602095,
+      "tag": "0004_chasse_animal_et_tir",
+      "breakpoints": true
     }
   ]
 }
