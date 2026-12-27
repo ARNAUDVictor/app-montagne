@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { activities } from "@/lib/db/schema";
 import { isMeasure, MEASURES, type Measure } from "@/lib/measures";
 import { requireLogin } from "@/lib/session";
-import { isSport, SPORTS, type Sport } from "@/lib/sports";
+import { countsAscent, isSport, SPORTS, type Sport } from "@/lib/sports";
 import { buckets, isPeriod, label, PERIODS, periodStart, shift, sum, type Outing, type Period, type Totals } from "@/lib/stats";
 import { Bars } from "./bars";
 
@@ -76,6 +76,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </Link></li>
           ))}
         </ul>
+        {outings.some((o) => !countsAscent(o.sport)) && <p className="muted">Le ski alpin ne compte pas dans le dénivelé positif.</p>}
 
         {period !== "total" && <>
           <section className="card">

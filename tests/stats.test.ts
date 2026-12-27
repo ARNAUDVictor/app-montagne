@@ -27,6 +27,12 @@ test("totaux par période et par sport, périodes vides comprises", () => {
   assert.equal(sum([]).total.count, 0);
 });
 
+test("le ski alpin compte partout sauf dans le dénivelé positif", () => {
+  const { total, bySport } = sum([outing("2026-02-03T08:00:00Z", "ski_alpin"), outing("2026-02-04T08:00:00Z", "ski_rando")]);
+  assert.deepEqual(total, { count: 2, distanceM: 2000, ascentM: 100, durationS: 120 });
+  assert.deepEqual([bySport.ski_alpin?.ascentM, bySport.ski_alpin?.distanceM, bySport.ski_rando?.ascentM], [0, 1000, 100]);
+});
+
 test("libellés et graduations", () => {
   assert.equal(label("2026-12-21", "semaine").long, "Semaine du 21 décembre 2026");
   assert.deepEqual(ticks(0, 40, 4), [0, 10, 20, 30, 40]);

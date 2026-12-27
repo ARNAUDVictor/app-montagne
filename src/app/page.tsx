@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { activities, tracks } from "@/lib/db/schema";
 import { readSyncStatus } from "@/lib/garmin/auto";
 import { fmtDate, fmtDay, fmtDuration, fmtKm, fmtM } from "@/lib/format";
-import { isSport, SPORT_COLORS, SPORTS, type Sport } from "@/lib/sports";
+import { countsAscent, isSport, SPORT_COLORS, SPORTS, type Sport } from "@/lib/sports";
 import { requireLogin } from "@/lib/session";
 import { plural } from "@/lib/state";
 import { label, periodStart, sum } from "@/lib/stats";
@@ -46,7 +46,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <div className="head">
         <div>
           <h1>Mes sorties</h1>
-          <p className="muted">{plural(total.count, "sortie", "sorties")}, {fmtKm(total.distanceM)} et {fmtM(total.ascentM)} de montée</p>
+          <p className="muted">{plural(total.count, "sortie", "sorties")}{sport && !countsAscent(sport) ? " et " : ", "}{fmtKm(total.distanceM)}{(!sport || countsAscent(sport)) && ` et ${fmtM(total.ascentM)} de montée`}</p>
         </div>
         {alert}
         <ul className="filters" aria-label="Filtrer par sport">

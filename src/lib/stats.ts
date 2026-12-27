@@ -1,4 +1,4 @@
-import type { Sport } from "./sports.ts";
+import { countsAscent, type Sport } from "./sports.ts";
 
 export const PERIODS = { semaine: "Semaine", mois: "Mois", annee: "Année", total: "Total" } as const;
 export type Period = keyof typeof PERIODS;
@@ -32,7 +32,8 @@ export function shift(start: string, period: Exclude<Period, "total">, n: number
 
 export const empty = (): Totals => ({ count: 0, distanceM: 0, ascentM: 0, durationS: 0 });
 function add(t: Totals, o: Outing) {
-  t.count++; t.distanceM += o.distanceM ?? 0; t.ascentM += o.ascentM ?? 0; t.durationS += o.durationS ?? 0;
+  t.count++; t.distanceM += o.distanceM ?? 0; t.durationS += o.durationS ?? 0;
+  if (countsAscent(o.sport)) t.ascentM += o.ascentM ?? 0;
 }
 export function sum(outings: Outing[]): Pick<Bucket, "total" | "bySport"> {
   const total = empty(), bySport: Bucket["bySport"] = {};

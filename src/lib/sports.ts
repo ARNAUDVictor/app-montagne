@@ -17,6 +17,9 @@ export const isPointKind = (v: unknown): v is PointKind => typeof v === "string"
 /** Les points de tir sont réservés aux sorties de chasse. */
 export const allowsKind = (sport: string, kind: PointKind) => kind !== "tir" || sport === "chasse";
 
+/** Le ski alpin monte en remontée mécanique : son dénivelé n'entre pas dans les totaux. */
+export const countsAscent = (sport: Sport) => sport !== "ski_alpin";
+
 /** Accepte les libellés FIT (« alpineSkiing backcountry »), Garmin (« backcountry_skiing ») et GPX. */
 export function toSport(raw: string | null | undefined): Sport {
   const s = (raw ?? "").toLowerCase().replace(/[^a-z]/g, "");
