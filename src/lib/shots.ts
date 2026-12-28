@@ -32,28 +32,30 @@ export const compass = (deg: number) => WINDS[Math.round(deg / 45) % 8];
 /** « +12 » ou « −12 », sans signe pour zéro. */
 export const signed = (n: number) => { const r = Math.round(n) || 0; return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r).toLocaleString("fr-FR")}`; };
 
-export type Details = { hit: boolean | null; weapon: string | null; rounds: number | null };
-type HuntPoint = Place & Details & { id: number; kind: string; animal: string | null; shotFromId: number | null };
-/** `id` : le point qui porte le résultat, l'arme et les coups. `to` et `flight` manquent si l'animal n'a pas de point. */
-export type Shot<P extends HuntPoint = HuntPoint> = Details & { id: number; from: P; to: P | null; animal: Animal | null; flight: Flight | null };
+export type Details = { hit: boolean | null; rounds: number | null };
+type HuntPoint = Place & Details & { id: number; weapon: string | null; kind: string; animal: string | null; shotFromId: number | null };
+/** `id` : le point qui porte le résultat et les coups ; l'arme est celle du point de tir. `to` et `flight` manquent si l'animal n'a pas de point. */
+export type Shot<P extends HuntPoint = HuntPoint> = Details & { id: number; weapon: string | null; from: P; to: P | null; animal: Animal | null; flight: Flight | null };
 
 /** Les tirs d'une ou plusieurs sorties : un par animal relié, et un par point de tir sans animal. */
 export function shotsOf<P extends HuntPoint>(points: P[]): Shot<P>[] {
   const targets = Map.groupBy(points.filter((p) => p.kind === "animal"), (p) => p.shotFromId);
   return points.filter((p) => p.kind === "tir").flatMap((from) => (targets.get(from.id) ?? [null]).map((to) => {
-    const { id, hit, weapon, rounds } = to ?? from, animal = to?.animal ?? from.animal;
+    const { id, hit, rounds } = to ?? from, weapon = to?.weapon ?? from.weapon, animal = to?.animal ?? from.animal;
     return { id, hit, weapon, rounds, from, to, animal: isAnimal(animal) ? animal : null, flight: to && shotStats(from, to) };
   }));
 }
 
 export function parseDetails(form: FormData): Details {
-  const hit = form.get("hit"), weapon = form.get("weapon"), rounds = form.get("rounds");
+  const hit = form.get("hit"), rounds = form.get("rounds");
   const n = rounds ? Number(rounds) : null;
   if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 99)) throw new ImportError("Le nombre de coups va de 1 à 99.");
-  return {
-    hit: hit === "touche" ? true : hit === "manque" ? false : null, rounds: n,
-    weapon: typeof weapon === "string" ? weapon.trim().replace(/\s+/g, " ").slice(0, 64) || null : null,
-  };
+  return { hit: hit === "touche" ? true : hit === "manque" ? false : null, rounds: n };
+}
+/** L'arme saisie ; `undefined` si le formulaire n'a pas ce champ. */
+export function parseWeapon(form: FormData): string | null | undefined {
+  const weapon = form.get("weapon");
+  return typeof weapon === "string" ? weapon.trim().replace(/\s+/g, " ").slice(0, 64) || null : undefined;
 }
 
 export type Tally = { shots: number; rounds: number; hits: number; judged: number };

@@ -10,7 +10,7 @@ import { runSync } from "@/lib/garmin/auto";
 import { createPoint, deletePoint, setPoint, setShot } from "@/lib/import/save";
 import { ImportError } from "@/lib/import/types";
 import { linkPhoto } from "@/lib/photos";
-import { parseDetails } from "@/lib/shots";
+import { parseDetails, parseWeapon } from "@/lib/shots";
 import { requireLogin } from "@/lib/session";
 import { isPointKind, isSport } from "@/lib/sports";
 import { plural, type State } from "@/lib/state";
@@ -65,7 +65,7 @@ function readPoint(form: FormData) {
   const kind = form.get("kind"), animal = form.get("animal") || null;
   if (!isPointKind(kind)) throw new ImportError("Type de point inconnu.");
   if (animal !== null && !isAnimal(animal)) throw new ImportError("Animal inconnu.");
-  return { kind, animal, shotFromId: form.has("shotFrom") ? pointIdOf(form.get("shotFrom")) : undefined };
+  return { kind, animal, weapon: parseWeapon(form), shotFromId: form.has("shotFrom") ? pointIdOf(form.get("shotFrom")) : undefined };
 }
 
 export async function createPointAction(activityId: number, _: State, form: FormData): Promise<State> {
@@ -84,8 +84,8 @@ export async function deletePointAction(pointId: number): Promise<State> {
 
 export async function pointAction(pointId: number, _: State, form: FormData): Promise<State> {
   return guarded(async () => {
-    const { kind, animal, shotFromId } = readPoint(form);
-    await setPoint(idOf(pointId), kind, animal, shotFromId);
+    const { kind, animal, weapon, shotFromId } = readPoint(form);
+    await setPoint(idOf(pointId), kind, animal, shotFromId, weapon);
     return { message: "Point enregistré.", errors: [] };
   });
 }

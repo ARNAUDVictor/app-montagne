@@ -14,7 +14,7 @@ type Point = { id: number; kind: string; animal: Animal | null; name: string; la
 type Photo = { id: number; pointId: number | null; name: string; lat: number; lon: number };
 type Shot = { id: number; from: Position; to: Position; distanceM: number };
 
-export function OutingView({ activityId, kinds, samples, points, shots, photos, color, ignKey }: { activityId: number; kinds: [string, string][]; samples: Sample[]; points: Point[]; shots: Shot[]; photos: Photo[]; color: string; ignKey: string | null }) {
+export function OutingView({ activityId, kinds, weapons, samples, points, shots, photos, color, ignKey }: { activityId: number; kinds: [string, string][]; weapons: string[]; samples: Sample[]; points: Point[]; shots: Shot[]; photos: Photo[]; color: string; ignKey: string | null }) {
   const { ready, view } = useMap(ignKey);
   const [cursor, setCursor] = useState<number | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -153,7 +153,7 @@ export function OutingView({ activityId, kinds, samples, points, shots, photos, 
     <div className="stage">
       <div className="where">{view}</div>
       {!placing ? <div className="place"><button type="button" disabled={!ready} onClick={() => setPlacing(true)}>Ajouter un point</button>{!samples.length && <span className="muted">Cette sortie n'a pas de trace.</span>}</div>
-        : <NewPoint activityId={activityId} at={spot} kinds={kinds} firing={points.filter((p) => p.kind === "tir")} onSaved={() => setSpot(null)} onClose={() => { setSpot(null); setPlacing(false); }} />}
+        : <NewPoint activityId={activityId} at={spot} kinds={kinds} weapons={weapons} firing={points.filter((p) => p.kind === "tir")} onSaved={() => setSpot(null)} onClose={() => { setSpot(null); setPlacing(false); }} />}
       {samples.length > 0 && <Profile samples={samples} cursor={cursor} onCursor={setCursor}
         summary={`Profil d'altitude sur ${fmtKm(samples.at(-1)!.dist)}`} />}
     </div>

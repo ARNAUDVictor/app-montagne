@@ -28,7 +28,7 @@ Un point peut aussi se poser directement sur la carte : sa position est alors en
 Les points de tir ne s'ajoutent qu'à une sortie de chasse ; le sport se change sur sa page.
 On y indique aussi l'animal (chamois, cerf, chevreuil ou sanglier) et son type (bouc, biche, brocard, laie…), qui donnent l'icône du point sur la carte.
 Un « point de l'animal » relié à un « point de tir » donne la distance, le dénivelé, l'angle et la direction du tir.
-Le lien se fait tout seul quand la sortie n'a qu'un point de tir. Le résultat, l'arme et le nombre de coups se saisissent sur la même page ;
+Le lien se fait tout seul quand la sortie n'a qu'un point de tir. L'arme se choisit sur le point de tir, l'animal sur le sien. Le résultat et le nombre de coups se saisissent sur la même page ;
 le dashboard, filtré sur la chasse, en fait le bilan par saison (du 1er juillet au 30 juin).
 Les photos sont rangées dans `DATA_DIR`, à sauvegarder avec la base.
 

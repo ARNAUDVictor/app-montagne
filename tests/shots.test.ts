@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compass, parseDetails, rate, season, shotsOf, shotStats, signed, summary } from "../src/lib/shots.ts";
+import { compass, parseDetails, parseWeapon, rate, season, shotsOf, shotStats, signed, summary } from "../src/lib/shots.ts";
 
 test("tir : distance, dénivelé, angle et direction", () => {
   // Un millième de degré de latitude fait 111,2 m.
@@ -27,9 +27,9 @@ test("écritures", () => {
 test("tirs et bilan : un par animal relié, un par point de tir seul", () => {
   const base = { lat: 45, lon: 6, altM: null, animal: null, shotFromId: null, hit: null, weapon: null, rounds: null };
   const shots = shotsOf([
-    { ...base, id: 1, kind: "tir" }, { ...base, id: 2, kind: "tir", animal: "cerf_male", hit: true, weapon: "tikka", rounds: 3 },
-    { ...base, id: 3, kind: "animal", lat: 45.001, shotFromId: 1, animal: "chamois_bouc", hit: false, weapon: "Tikka", rounds: 1 },
-    { ...base, id: 4, kind: "animal", lat: 45.002, shotFromId: 1, animal: "chamois_bouc" },
+    { ...base, id: 1, kind: "tir", weapon: "Tikka" }, { ...base, id: 2, kind: "tir", animal: "cerf_male", hit: true, weapon: "tikka", rounds: 3 },
+    { ...base, id: 3, kind: "animal", lat: 45.001, shotFromId: 1, animal: "chamois_bouc", hit: false, rounds: 1 },
+    { ...base, id: 4, kind: "animal", lat: 45.002, shotFromId: 1, animal: "chamois_bouc", weapon: "Sauer" },
     { ...base, id: 5, kind: "animal", animal: "cerf_faon" }, { ...base, id: 6, kind: "autre" },
   ]);
   assert.deepEqual(shots.map((s) => [s.id, s.animal, s.hit]), [[3, "chamois_bouc", false], [4, "chamois_bouc", null], [2, "cerf_male", true]]);
@@ -37,14 +37,16 @@ test("tirs et bilan : un par animal relié, un par point de tir seul", () => {
   assert.deepEqual([s.shots, s.rounds, s.hits, s.judged, s.measured, rate(s)], [3, 4, 1, 2, 2, "50 %"]);
   assert.ok(Math.abs(s.averageM! - 166.8) < 0.1 && Math.abs(s.longestM! - 222.4) < 0.1);
   assert.deepEqual(s.byAnimal.map((a) => [a.key, a.shots]), [["chamois_bouc", 2], ["cerf_male", 1]]);
-  assert.deepEqual(s.byWeapon.map((w) => [w.key, w.shots]), [["tikka", 2], [null, 1]]);
+  assert.deepEqual(s.byWeapon.map((w) => [w.key, w.shots]), [["tikka", 2], ["sauer", 1]]);
   assert.deepEqual([summary([]).averageM, rate(summary([]))], [null, "–"]);
 });
 
 test("saisie d'un tir", () => {
-  const parse = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return parseDetails(f); };
-  assert.deepEqual(parse({ hit: "manque", weapon: "  Tikka   T3 ", rounds: "2" }), { hit: false, weapon: "Tikka T3", rounds: 2 });
-  assert.deepEqual(parse({ hit: "", weapon: " ", rounds: "" }), { hit: null, weapon: null, rounds: null });
+  const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+  const parse = (o: Record<string, string>) => parseDetails(form(o));
+  assert.deepEqual(parse({ hit: "manque", rounds: "2" }), { hit: false, rounds: 2 });
+  assert.deepEqual(parse({ hit: "", rounds: "" }), { hit: null, rounds: null });
+  assert.deepEqual([{ weapon: "  Tikka   T3 " }, { weapon: " " }, {}, { weapon: "x".repeat(70) }].map((o) => parseWeapon(form(o as Record<string, string>))), ["Tikka T3", null, undefined, "x".repeat(64)]);
   for (const rounds of ["0", "100", "1.5", "abc"]) assert.throws(() => parse({ rounds }), /1 à 99/);
 });
 

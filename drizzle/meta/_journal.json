@@ -43,6 +43,13 @@
       "when": 1798444700343,
       "tag": "0005_types_d_animaux",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798491546633,
+      "tag": "0006_arme_au_point_de_tir",
+      "breakpoints": true
     }
   ]
 }

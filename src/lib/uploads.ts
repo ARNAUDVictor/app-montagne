@@ -3,6 +3,7 @@ import { parseGpxPoints } from "./import/gpx.ts";
 import { addPoints, importFiles } from "./import/save.ts";
 import { ImportError } from "./import/types.ts";
 import { addPhoto } from "./photos.ts";
+import { parseWeapon } from "./shots.ts";
 import { isPointKind } from "./sports.ts";
 import { plural, type Report } from "./state.ts";
 
@@ -26,7 +27,7 @@ export async function receivePoints(activityId: number, form: FormData): Promise
   let added = 0;
   const errors: string[] = [];
   for (const f of files) {
-    try { added += await addPoints(activityId, parseGpxPoints((await read(f)).bytes), kind, animal); }
+    try { added += await addPoints(activityId, parseGpxPoints((await read(f)).bytes), kind, animal, parseWeapon(form)); }
     catch (e) { if (!(e instanceof ImportError)) throw e; errors.push(`${f.name} : ${e.message}`); }
   }
   return { message: `${plural(added, "point ajouté", "points ajoutés")}.`, errors };
