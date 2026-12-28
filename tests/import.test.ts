@@ -5,7 +5,7 @@ import { Encoder, Profile } from "@garmin/fitsdk";
 import { eq, sql } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import sharp from "sharp";
-import { ANIMALS } from "../src/lib/animals.ts";
+import { animalIcon, ANIMALS, isAnimal, type Animal } from "../src/lib/animals.ts";
 import { db, pool } from "../src/lib/db/index.ts";
 import { activities, photos, points, tracks } from "../src/lib/db/schema.ts";
 import { GarminClient } from "../src/lib/garmin/client.ts";
@@ -159,13 +159,13 @@ test("animal d'un point : réservé à la chasse, conservé si le sport change",
   await setSport("chasse");
   await addPoints(a.id, parseGpxPoints(wpts), "tir", "cerf_male");
   const [p, q] = await db().select().from(points).orderBy(points.id);
-  await setPoint(p.id, "tir", "sanglier_petit");
+  await setPoint(p.id, "tir", "sanglier_marcassin");
   await setPoint(q.id, "autre", null);
-  assert.deepEqual(await animals(), ["sanglier_petit", null]);
+  assert.deepEqual(await animals(), ["sanglier_marcassin", null]);
   await setSport("rando");
-  await setPoint(p.id, "autre", "sanglier_petit");
-  await assert.rejects(setPoint(q.id, "autre", "cerf_petit"), /que sur une sortie de chasse/);
-  assert.deepEqual(await animals(), ["sanglier_petit", null]);
+  await setPoint(p.id, "autre", "sanglier_marcassin");
+  await assert.rejects(setPoint(q.id, "autre", "cerf_faon"), /que sur une sortie de chasse/);
+  assert.deepEqual(await animals(), ["sanglier_marcassin", null]);
 });
 
 test("tir : relié au point de l'animal, automatiquement s'il est seul", async () => {
@@ -190,7 +190,7 @@ test("tir : relié au point de l'animal, automatiquement s'il est seul", async (
   await setPoint(laie, "animal", null, tir2);
   await assert.rejects(setPoint(laie, "animal", null, await id("ailleurs")), /n'existe plus dans cette sortie/);
   await assert.rejects(setPoint(laie, "animal", null, cerf), /n'existe plus dans cette sortie/);
-  await setPoint(laie, "animal", "sanglier_femelle");
+  await setPoint(laie, "animal", "sanglier_laie");
   assert.deepEqual([(await from()).cerf, (await from()).laie], [tir1, tir2]);
 
   // Ce qui a été saisi sur un point de tir suit l'animal qu'on lui relie ensuite.
@@ -253,13 +253,26 @@ test("envoi de points : l'animal est vérifié", async () => {
     return receivePoints(a.id, form);
   };
   await assert.rejects(send("../dragon"), /Animal inconnu/);
-  assert.equal((await send("chamois_femelle")).message, "2 points ajoutés.");
-  assert.deepEqual((await db().select().from(points)).map((p) => p.animal), ["chamois_femelle", "chamois_femelle"]);
+  assert.equal((await send("chamois_chevre")).message, "2 points ajoutés.");
+  assert.deepEqual((await db().select().from(points)).map((p) => p.animal), ["chamois_chevre", "chamois_chevre"]);
 });
 
-test("chaque animal a son dessin", async () => {
-  assert.equal(Object.keys(ANIMALS).length, 12);
-  for (const a of Object.keys(ANIMALS)) assert.match(await readFile(`public/animaux/${a}.svg`, "utf8"), /^<svg /);
+test("chaque animal a son dessin, avec ou sans type", async () => {
+  assert.equal(Object.keys(ANIMALS).length, 20);
+  assert.deepEqual([ANIMALS.cerf, ANIMALS.cerf_biche, isAnimal("cerf_bouc"), isAnimal("biche")], ["Cerf", "Cerf, biche", false, false]);
+  for (const a of Object.keys(ANIMALS) as Animal[]) assert.match(await readFile(`public${animalIcon(a)}`, "utf8"), /^<svg /);
+});
+
+test("migration : mâle, femelle et petit gardent leur sens", async () => {
+  const [{ id }] = await db().insert(activities).values({ name: "x", sport: "chasse", startedAt: START }).$returningId();
+  const old = ["chamois", "cerf", "chevreuil", "sanglier"].flatMap((s) => ["male", "femelle", "petit"].map((k) => `${s}_${k}`));
+  await db().insert(points).values([...old, null].map((animal) => ({ activityId: id, kind: "animal", animal, name: "p", lat: 45, lon: 6 })));
+  const sqlText = await readFile("drizzle/0005_types_d_animaux.sql", "utf8");
+  const run = async () => { await db().execute(sql.raw(sqlText)); return (await db().select().from(points).orderBy(points.id)).map((p) => p.animal); };
+  const expected = ["chamois_bouc", "chamois_chevre", "chamois_cabri", "cerf_male", "cerf_biche", "cerf_faon", "chevreuil_brocard", "chevreuil_chevrette", "chevreuil_chevrillard", "sanglier_male", "sanglier_laie", "sanglier_marcassin", null];
+  assert.deepEqual(await run(), expected);
+  assert.deepEqual(await run(), expected);
+  assert.ok(expected.every((a) => a === null || isAnimal(a)));
 });
 
 test("Garmin : pagination, jeton expiré, limite de débit, doublon et reprise après échec", async () => {

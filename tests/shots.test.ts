@@ -28,15 +28,15 @@ test("tirs et bilan : un par animal relié, un par point de tir seul", () => {
   const base = { lat: 45, lon: 6, altM: null, animal: null, shotFromId: null, hit: null, weapon: null, rounds: null };
   const shots = shotsOf([
     { ...base, id: 1, kind: "tir" }, { ...base, id: 2, kind: "tir", animal: "cerf_male", hit: true, weapon: "tikka", rounds: 3 },
-    { ...base, id: 3, kind: "animal", lat: 45.001, shotFromId: 1, animal: "chamois_male", hit: false, weapon: "Tikka", rounds: 1 },
-    { ...base, id: 4, kind: "animal", lat: 45.002, shotFromId: 1, animal: "chamois_male" },
-    { ...base, id: 5, kind: "animal", animal: "cerf_petit" }, { ...base, id: 6, kind: "autre" },
+    { ...base, id: 3, kind: "animal", lat: 45.001, shotFromId: 1, animal: "chamois_bouc", hit: false, weapon: "Tikka", rounds: 1 },
+    { ...base, id: 4, kind: "animal", lat: 45.002, shotFromId: 1, animal: "chamois_bouc" },
+    { ...base, id: 5, kind: "animal", animal: "cerf_faon" }, { ...base, id: 6, kind: "autre" },
   ]);
-  assert.deepEqual(shots.map((s) => [s.id, s.animal, s.hit]), [[3, "chamois_male", false], [4, "chamois_male", null], [2, "cerf_male", true]]);
+  assert.deepEqual(shots.map((s) => [s.id, s.animal, s.hit]), [[3, "chamois_bouc", false], [4, "chamois_bouc", null], [2, "cerf_male", true]]);
   const s = summary(shots);
   assert.deepEqual([s.shots, s.rounds, s.hits, s.judged, s.measured, rate(s)], [3, 4, 1, 2, 2, "50 %"]);
   assert.ok(Math.abs(s.averageM! - 166.8) < 0.1 && Math.abs(s.longestM! - 222.4) < 0.1);
-  assert.deepEqual(s.byAnimal.map((a) => [a.key, a.shots]), [["chamois_male", 2], ["cerf_male", 1]]);
+  assert.deepEqual(s.byAnimal.map((a) => [a.key, a.shots]), [["chamois_bouc", 2], ["cerf_male", 1]]);
   assert.deepEqual(s.byWeapon.map((w) => [w.key, w.shots]), [["tikka", 2], [null, 1]]);
   assert.deepEqual([summary([]).averageM, rate(summary([]))], [null, "–"]);
 });

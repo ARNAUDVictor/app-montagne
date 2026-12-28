@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ActionForm } from "@/app/action-form";
 import { createPointAction } from "@/app/actions";
-import { ANIMALS } from "@/lib/animals";
+import { AnimalSelect } from "@/app/animal-select";
 import type { State } from "@/lib/state";
 
 /** Formulaire du point posé sur la carte. Sans position, il attend que la carte soit touchée. */
@@ -26,7 +26,7 @@ export function NewPoint({ activityId, at, kinds, firing, onSaved, onClose }: {
       <ActionForm action={save} label="Enregistrer le point" busy="Enregistrement…" disabled={!at}>
         <input type="hidden" name="lon" value={at?.[0] ?? ""} /><input type="hidden" name="lat" value={at?.[1] ?? ""} />
         <input type="hidden" name="kind" value={kind} />
-        {hunting && <select name="animal" aria-label="Animal"><option value="">Animal non précisé</option>{Object.entries(ANIMALS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+        {hunting && <AnimalSelect />}
         {kind === "animal" && firing.length > 0 && <select name="shotFrom" key={firing.length} defaultValue={firing.at(-1)!.id} aria-label="Tir">
           <option value="">Sans tir</option>{firing.map((p) => <option key={p.id} value={p.id}>Tiré depuis {p.name}</option>)}
         </select>}
