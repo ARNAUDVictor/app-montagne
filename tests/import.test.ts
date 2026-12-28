@@ -157,9 +157,9 @@ test("animal d'un point : réservé à la chasse, conservé si le sport change",
   const animals = async () => (await db().select().from(points).orderBy(points.id)).map((p) => p.animal);
   await assert.rejects(addPoints(a.id, parseGpxPoints(wpts), "autre", "cerf_male"), /que sur une sortie de chasse/);
   await setSport("chasse");
-  await addPoints(a.id, parseGpxPoints(wpts), "tir", "cerf_male");
+  await addPoints(a.id, parseGpxPoints(wpts), "autre", "cerf_male");
   const [p, q] = await db().select().from(points).orderBy(points.id);
-  await setPoint(p.id, "tir", "sanglier_marcassin");
+  await setPoint(p.id, "animal", "sanglier_marcassin");
   await setPoint(q.id, "autre", null);
   assert.deepEqual(await animals(), ["sanglier_marcassin", null]);
   await setSport("rando");
@@ -196,13 +196,15 @@ test("tir : relié au point de l'animal, automatiquement s'il est seul", async (
   // Ce qui a été saisi sur un point de tir suit l'animal qu'on lui relie ensuite.
   await addPoints(a.id, at("tir3"), "tir");
   const tir3 = await id("tir3"), details = async (name: string) => { const [p] = await db().select().from(points).where(eq(points.name, name)); return [p.hit, p.weapon, p.rounds]; };
-  await setShot(tir3, { hit: false, weapon: "Tikka", rounds: 2 });
+  await setShot(tir3, { hit: false, rounds: 2 });
+  await setPoint(tir3, "tir", null, undefined, "Tikka");
   await setPoint(cerf, "animal", "cerf_male", tir3);
-  assert.deepEqual([await details("cerf"), await details("tir3")], [[false, "Tikka", 2], [null, null, null]]);
+  assert.deepEqual([await details("cerf"), await details("tir3")], [[false, null, 2], [null, "Tikka", null]]);
   await setPoint(cerf, "animal", "cerf_male", tir1);
-  assert.deepEqual(await details("cerf"), [false, "Tikka", 2]);
+  assert.deepEqual([await details("cerf"), await details("tir1")], [[false, null, 2], [null, null, null]]);
   await setPoint(tir3, "autre", null);
-  await assert.rejects(setShot(tir3, { hit: true, weapon: null, rounds: null }), /n'existe plus/);
+  assert.deepEqual(await details("tir3"), [null, null, null]);
+  await assert.rejects(setShot(tir3, { hit: true, rounds: null }), /n'existe plus/);
 
   // Un point qui n'est plus un tir n'est plus relié à rien.
   await setPoint(tir2, "autre", null);
@@ -218,15 +220,15 @@ test("point posé sur la carte : nom, altitude, tir relié, suppression", async 
   await assert.rejects(createPoint(a.id, { ...at, lat: NaN, kind: "autre" }), /Touche d'abord/);
   await db().update(activities).set({ sport: "chasse" });
   await createPoint(a.id, { ...at, kind: "tir" });
-  await createPoint(a.id, { ...at, kind: "tir", name: "Mirador" });
+  await createPoint(a.id, { ...at, kind: "tir", name: "Mirador", weapon: "Tikka" });
   await createPoint(a.id, { ...at, kind: "tir" });
   const [t1, t2, t3] = await all();
   assert.deepEqual([t1.name, t2.name, t3.name], ["Tir 1", "Mirador", "Tir 2"]);
-  await setShot(t2.id, { hit: true, weapon: "Tikka", rounds: 1 });
+  await setShot(t2.id, { hit: true, rounds: 1 });
   await createPoint(a.id, { ...at, kind: "animal", animal: "cerf_male", shotFromId: t2.id });
   await assert.rejects(createPoint(a.id, { ...at, kind: "animal", shotFromId: 999_999 }), /n'existe plus/);
   let animal = (await all())[3];
-  assert.deepEqual([animal.name, animal.shotFromId, animal.hit, animal.weapon], ["Animal 1", t2.id, true, "Tikka"]);
+  assert.deepEqual([animal.name, animal.shotFromId, animal.hit, animal.weapon], ["Animal 1", t2.id, true, null]);
 
   const jpg = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#468" } }).jpeg().toBuffer();
   await addPhoto(a.id, t2.id, "vue.jpg", jpg);
@@ -243,24 +245,66 @@ test("altitude de l'IGN : absente ou en panne, le point reste possible", async (
   assert.equal(await groundAltitude(45, 6, reply(() => { throw new Error("réseau"); })), null);
 });
 
-test("envoi de points : l'animal est vérifié", async () => {
+test("envoi de points : animal vérifié, arme pour les tirs", async () => {
   await importFiles([{ name: "a.fit", bytes: fit() }]);
   const [a] = await db().select().from(activities);
   await db().update(activities).set({ sport: "chasse" });
-  const send = (animal: string) => {
+  const send = (animal: string, kind = "animal") => {
     const form = new FormData();
-    form.set("kind", "tir"); form.set("animal", animal); form.set("files", new File([wpts as BlobPart], "p.gpx"));
+    form.set("kind", kind); form.set("animal", animal); form.set("weapon", " Tikka  T3 "); form.set("files", new File([wpts as BlobPart], "p.gpx"));
     return receivePoints(a.id, form);
   };
   await assert.rejects(send("../dragon"), /Animal inconnu/);
   assert.equal((await send("chamois_chevre")).message, "2 points ajoutés.");
-  assert.deepEqual((await db().select().from(points)).map((p) => p.animal), ["chamois_chevre", "chamois_chevre"]);
+  assert.deepEqual((await db().select().from(points)).map((p) => [p.animal, p.weapon]), [["chamois_chevre", null], ["chamois_chevre", null]]);
+  await db().delete(points);
+  await send("", "tir");
+  assert.deepEqual((await db().select().from(points)).map((p) => [p.animal, p.weapon]), [[null, "Tikka T3"], [null, "Tikka T3"]]);
 });
 
 test("chaque animal a son dessin, avec ou sans type", async () => {
   assert.equal(Object.keys(ANIMALS).length, 20);
   assert.deepEqual([ANIMALS.cerf, ANIMALS.cerf_biche, isAnimal("cerf_bouc"), isAnimal("biche")], ["Cerf", "Cerf, biche", false, false]);
   for (const a of Object.keys(ANIMALS) as Animal[]) assert.match(await readFile(`public${animalIcon(a)}`, "utf8"), /^<svg /);
+});
+
+test("point de tir : une arme et pas d'animal", async () => {
+  await importFiles([{ name: "a.fit", bytes: fit() }]);
+  await db().update(activities).set({ sport: "chasse" });
+  const [a] = await db().select().from(activities), at = { lat: 45.1, lon: 6.4, altM: null, name: "" };
+  const all = async () => (await db().select().from(points).orderBy(points.id)).map((p) => [p.kind, p.animal, p.weapon]);
+  await addPoints(a.id, parseGpxPoints(wpts), "tir", "cerf_male", "Tikka");
+  await createPoint(a.id, { ...at, kind: "tir", animal: "cerf_male", weapon: "Sauer" });
+  await createPoint(a.id, { ...at, kind: "animal", animal: "cerf_male", weapon: "Sauer" });
+  assert.deepEqual(await all(), [["tir", null, "Tikka"], ["tir", null, "Tikka"], ["tir", null, "Sauer"], ["animal", "cerf_male", null]]);
+
+  const [t1, t2, t3, beast] = (await db().select().from(points).orderBy(points.id)).map((p) => p.id);
+  await setPoint(t1, "tir", "cerf_male", undefined, null);
+  await setPoint(t2, "tir", null);
+  await setPoint(t3, "animal", "cerf_biche", t1);
+  await setPoint(beast, "tir", "cerf_male", undefined, "Merkel");
+  assert.deepEqual(await all(), [["tir", null, null], ["tir", null, "Tikka"], ["animal", "cerf_biche", null], ["tir", null, "Merkel"]]);
+  await assert.rejects(setPoint(t1, "animal", null, t1), /lui-même/);
+
+  // Saisie d'avant : l'animal du point de tir reste, l'arme de l'animal cède à la nouvelle.
+  await db().update(points).set({ animal: "cerf_male" }).where(eq(points.id, t1));
+  await db().update(points).set({ weapon: "Ancienne" }).where(eq(points.id, t3));
+  await setPoint(t1, "tir", null, undefined, "Tikka");
+  assert.deepEqual(await all(), [["tir", "cerf_male", "Tikka"], ["tir", null, "Tikka"], ["animal", "cerf_biche", null], ["tir", null, "Merkel"]]);
+});
+
+test("migration : l'arme passe de l'animal au point de tir, sans rien perdre", async () => {
+  const [{ id }] = await db().insert(activities).values({ name: "x", sport: "chasse", startedAt: START }).$returningId();
+  const add = async (kind: string, weapon: string | null, shotFromId: number | null = null) => (await db().insert(points).values({ activityId: id, kind, weapon, shotFromId, name: "p", lat: 45, lon: 6 }).$returningId())[0].id;
+  const t1 = await add("tir", null), t2 = await add("tir", "Sauer");
+  await add("tir", "Seule");
+  await add("animal", "Tikka", t1); await add("animal", "Tikka", t1); await add("animal", null, t1);
+  await add("animal", "Merkel", t2); await add("animal", "Libre");
+  const parts = (await readFile("drizzle/0006_arme_au_point_de_tir.sql", "utf8")).split("--> statement-breakpoint");
+  for (let i = 0; i < 2; i++) {
+    for (const part of parts) await db().execute(sql.raw(part));
+    assert.deepEqual((await db().select().from(points).orderBy(points.id)).map((p) => p.weapon), ["Tikka", "Sauer", "Seule", null, null, null, "Merkel", "Libre"]);
+  }
 });
 
 test("migration : mâle, femelle et petit gardent leur sens", async () => {

@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { ActionForm } from "@/app/action-form";
 import { createPointAction } from "@/app/actions";
-import { AnimalSelect } from "@/app/animal-select";
+import { PointDetails } from "@/app/point-fields";
 import type { State } from "@/lib/state";
 
 /** Formulaire du point posé sur la carte. Sans position, il attend que la carte soit touchée. */
-export function NewPoint({ activityId, at, kinds, firing, onSaved, onClose }: {
-  activityId: number; at: [lon: number, lat: number] | null; kinds: [string, string][]; firing: { id: number; name: string }[]; onSaved: () => void; onClose: () => void;
+export function NewPoint({ activityId, at, kinds, firing, weapons, onSaved, onClose }: {
+  activityId: number; at: [lon: number, lat: number] | null; kinds: [string, string][]; firing: { id: number; name: string }[]; weapons: string[]; onSaved: () => void; onClose: () => void;
 }) {
   const hunting = kinds.some(([k]) => k === "tir");
   // Après le point de tir vient le plus souvent celui de l'animal.
@@ -26,7 +26,7 @@ export function NewPoint({ activityId, at, kinds, firing, onSaved, onClose }: {
       <ActionForm action={save} label="Enregistrer le point" busy="Enregistrement…" disabled={!at}>
         <input type="hidden" name="lon" value={at?.[0] ?? ""} /><input type="hidden" name="lat" value={at?.[1] ?? ""} />
         <input type="hidden" name="kind" value={kind} />
-        {hunting && <AnimalSelect />}
+        <PointDetails kind={kind} weapons={weapons} animals={hunting} />
         {kind === "animal" && firing.length > 0 && <select name="shotFrom" key={firing.length} defaultValue={firing.at(-1)!.id} aria-label="Tir">
           <option value="">Sans tir</option>{firing.map((p) => <option key={p.id} value={p.id}>Tiré depuis {p.name}</option>)}
         </select>}

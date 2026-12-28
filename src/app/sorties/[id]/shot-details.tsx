@@ -26,7 +26,6 @@ export function ShotDetails({ shot: s }: { shot: Shot }) {
       </dl> : <p className="muted">Ajoute le point de l'animal pour voir la distance, le dénivelé et l'angle.</p>}
       <ActionForm action={shotAction.bind(null, s.id)} label="Enregistrer" busy="…">
         <label>Résultat<select name="hit" key={`h${s.hit}`} defaultValue={s.hit === null ? "" : s.hit ? "touche" : "manque"}><option value="">Non précisé</option><option value="touche">Touché</option><option value="manque">Manqué</option></select></label>
-        <label>Arme<input name="weapon" key={`w${s.weapon}`} defaultValue={s.weapon ?? ""} maxLength={64} list="armes" autoComplete="off" /></label>
         <label>Coups<input name="rounds" key={`r${s.rounds}`} defaultValue={s.rounds ?? ""} type="number" inputMode="numeric" min={1} max={99} /></label>
       </ActionForm>
       {f && <p className="muted">Calculé entre les deux points, à quelques mètres près : un souvenir, pas un réglage d'arme.{f.riseM === null && " Sans altitude sur les deux points, la distance est à plat."}</p>}
