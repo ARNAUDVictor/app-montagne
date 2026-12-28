@@ -2,19 +2,21 @@ import { eq, isNotNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/app/action-form";
-import { deletePointAction, linkPhotoAction, pointAction, shotAction, sportAction } from "@/app/actions";
+import { deletePointAction, linkPhotoAction, pointAction, sportAction } from "@/app/actions";
+import { AnimalSelect } from "@/app/animal-select";
 import { Icon } from "@/app/icons";
 import { UploadForm } from "@/app/upload-form";
 import { animalIcon, ANIMALS, isAnimal } from "@/lib/animals";
 import { db } from "@/lib/db";
 import { activities, photos, points, tracks } from "@/lib/db/schema";
 import { fmtDate, fmtDuration, fmtKm, fmtM } from "@/lib/format";
-import { compass, range, shotsOf, signed } from "@/lib/shots";
+import { range, shotsOf } from "@/lib/shots";
 import { requireLogin } from "@/lib/session";
 import { allowsAnimal, allowsKind, isSport, POINT_KINDS, type PointKind, SPORT_COLORS, SPORTS } from "@/lib/sports";
 import { samples } from "@/lib/track";
 import { OutingView } from "./outing-view";
 import { Photo } from "./photo";
+import { ShotDetails, shotLine } from "./shot-details";
 
 const options = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => <option key={k} value={k}>{v}</option>);
 
@@ -35,7 +37,6 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
   if (!a) notFound();
   const weapons = pts.some((p) => p.kind === "tir") ? (await db().selectDistinct({ weapon: points.weapon }).from(points).where(isNotNull(points.weapon))).map((w) => w.weapon!) : [];
   const animalOf = (p: { animal: string | null }) => (isAnimal(p.animal) ? p.animal : null);
-  const animalOptions = <><option value="">Animal non précisé</option>{options(ANIMALS)}</>;
   const firing = pts.filter((p) => p.kind === "tir");
   const shots = shotsOf(pts);
   const pointOptions = <><option value="">Toute la sortie</option>{pts.map((p) => <option key={p.id} value={p.id}>{p.name}{animalOf(p) && ` (${ANIMALS[animalOf(p)!]})`}</option>)}</>;
@@ -69,37 +70,6 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
           })}
         />
 
-        {shots.length > 0 && <section className="card">
-          <h2>Tirs</h2>
-          <datalist id="armes">{weapons.map((w) => <option key={w} value={w} />)}</datalist>
-          <ul className="shots">{shots.map((s) => {
-            const f = s.flight, name = s.animal ? ANIMALS[s.animal] : (s.to ?? s.from).name;
-            return (
-              <li key={s.id} className="quiet">
-                <div className="point">
-                  {s.animal && <img className="animal" src={animalIcon(s.animal)} alt="" />}
-                  <div><strong>{name}</strong><small>{s.to ? `De « ${s.from.name} » à « ${s.to.name} »` : `Depuis « ${s.from.name} »`}</small></div>
-                </div>
-                {f ? <dl>
-                  <div><dt>Distance de tir</dt><dd>{fmtM(range(f))}</dd></div>
-                  <div><dt>Distance horizontale</dt><dd>{fmtM(f.distanceM)}</dd></div>
-                  <div><dt>Dénivelé</dt><dd>{f.riseM === null ? "–" : `${signed(f.riseM)} m`}</dd></div>
-                  <div><dt>Angle</dt><dd>{f.angleDeg === null ? "–" : `${signed(f.angleDeg)}°`}</dd></div>
-                  <div><dt>Direction</dt><dd>{compass(f.bearingDeg)}</dd></div>
-                  <div><dt>Altitude du tireur</dt><dd>{fmtM(s.from.altM)}</dd></div>
-                  <div><dt>Altitude de l'animal</dt><dd>{fmtM(s.to!.altM)}</dd></div>
-                </dl> : <p className="muted">Ajoute le point de l'animal pour voir la distance, le dénivelé et l'angle.</p>}
-                <ActionForm action={shotAction.bind(null, s.id)} label="Enregistrer" busy="…">
-                  <label>Résultat<select name="hit" key={`h${s.hit}`} defaultValue={s.hit === null ? "" : s.hit ? "touche" : "manque"}><option value="">Non précisé</option><option value="touche">Touché</option><option value="manque">Manqué</option></select></label>
-                  <label>Arme<input name="weapon" key={`w${s.weapon}`} defaultValue={s.weapon ?? ""} maxLength={64} list="armes" autoComplete="off" /></label>
-                  <label>Coups<input name="rounds" key={`r${s.rounds}`} defaultValue={s.rounds ?? ""} type="number" inputMode="numeric" min={1} max={99} /></label>
-                </ActionForm>
-              </li>
-            );
-          })}</ul>
-          {shots.some((s) => s.flight) && <p className="muted">Calculé entre les deux points, à quelques mètres près : un souvenir, pas un réglage d'arme.{shots.some((s) => s.flight?.riseM === null) && " Sans altitude sur les deux points, la distance est à plat."}</p>}
-        </section>}
-
         <section className="card">
           <h2>Photos</h2>
           <UploadForm to={`/envoi?type=photos&sortie=${id}`} label="Ajouter les photos" busy="Envoi…">
@@ -123,21 +93,24 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
             <UploadForm to={`/envoi?type=points&sortie=${id}`} label="Ajouter les points" busy="Ajout…">
               <input type="file" name="files" multiple accept=".gpx" aria-label="Fichier GPX de points" />
               <select name="kind" key={a.sport} aria-label="Type des points">{kindOptions(a.sport)}</select>
-              {allowsAnimal(a.sport) && <select name="animal" aria-label="Animal">{animalOptions}</select>}
+              {allowsAnimal(a.sport) && <AnimalSelect />}
             </UploadForm>
             {!allowsKind(a.sport, "tir") && <p className="muted">Pour ajouter des points de tir ou d'animal, passe d'abord cette sortie en « Chasse ».</p>}
-            {pts.length > 0 && <ul className="points">{pts.map((p) => (
-              <li key={p.id} className="quiet">
+            <datalist id="armes">{weapons.map((w) => <option key={w} value={w} />)}</datalist>
+            {pts.length > 0 && <ul className="points">{pts.map((p) => {
+              const shot = shots.find((s) => s.id === p.id);
+              return <li key={p.id} className="quiet">
                 <div className="point">
                   {animalOf(p) && <img className="animal" src={animalIcon(animalOf(p)!)} alt="" />}
-                  <div><strong>{p.name}</strong>{animalOf(p) && <small>{ANIMALS[animalOf(p)!]}</small>}{p.kind === "animal" && !p.shotFromId && firing.length > 0 && <small>Pas encore relié à un point de tir</small>}{p.note && <small>{p.note}</small>}<small>{p.altM !== null && `${fmtM(p.altM)}, `}{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</small></div>
+                  <div><strong>{p.name}</strong>{animalOf(p) && <small>{ANIMALS[animalOf(p)!]}</small>}{p.kind === "animal" && !p.shotFromId && firing.length > 0 && <small>Pas encore relié à un point de tir</small>}{shot && shotLine(shot) && <small className="shot-line">{shotLine(shot)}</small>}{p.note && <small>{p.note}</small>}<small>{p.altM !== null && `${fmtM(p.altM)}, `}{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</small></div>
                 </div>
                 {pics.some((f) => f.pointId === p.id) && <div className="thumbs">{pics.filter((f) => f.pointId === p.id).map((f) => <Photo key={f.id} id={f.id} name={f.originalName} />)}</div>}
+                {shot && <ShotDetails shot={shot} />}
                 <details>
                   <summary>Modifier ou ajouter des photos</summary>
                   <ActionForm action={pointAction.bind(null, p.id)} label="Changer" busy="…">
                     <select name="kind" key={`k${p.kind}`} defaultValue={p.kind} aria-label={`Type de ${p.name}`}>{kindOptions(a.sport, p.kind)}</select>
-                    {(allowsAnimal(a.sport) || animalOf(p)) && <select name="animal" key={`a${p.animal}`} defaultValue={animalOf(p) ?? ""} aria-label={`Animal de ${p.name}`}>{animalOptions}</select>}
+                    {(allowsAnimal(a.sport) || animalOf(p)) && <AnimalSelect key={`a${p.animal}`} initial={animalOf(p)} of={` de ${p.name}`} />}
                     {p.kind === "animal" && <select name="shotFrom" key={`s${p.shotFromId}`} defaultValue={p.shotFromId ?? ""} aria-label={`Tir sur ${p.name}`}>
                       <option value="">{firing.length ? "Tiré depuis…" : "Aucun point de tir"}</option>{firing.map((q) => <option key={q.id} value={q.id}>Tiré depuis {q.name}</option>)}
                     </select>}
@@ -152,8 +125,8 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
                     <ActionForm action={deletePointAction.bind(null, p.id)} label="Supprimer définitivement" busy="…" />
                   </details>
                 </details>
-              </li>
-            ))}</ul>}
+              </li>;
+            })}</ul>}
           </section>
           <section className="card quiet">
             <h2>Sport</h2>
