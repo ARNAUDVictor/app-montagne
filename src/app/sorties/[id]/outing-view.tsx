@@ -65,8 +65,10 @@ export function OutingView({ activityId, kinds, weapons, samples, points, shots,
       const linked = pics.filter((f) => f.pointId === p.id);
       const about = [p.animal && ANIMALS[p.animal], p.altM === null ? null : fmtM(p.altM)].filter(Boolean).map((t) => `, ${t}`).join("");
       const label = [p.name, p.animal && ANIMALS[p.animal], linked.length && plural(linked.length, "photo", "photos")].filter(Boolean).join(", ");
-      const { el, m } = pin(`pin ${p.kind === "tir" ? "tir" : ""} ${p.animal ? "animal" : ""}`, label, [p.lon, p.lat], [title, document.createTextNode(about), ...linked.map(picture)]);
-      if (p.animal) el.style.backgroundImage = `url(${animalIcon(p.animal)})`;
+      // Un point de tir garde son viseur, même si un animal y avait été noté.
+      const icon = p.kind === "tir" ? null : p.animal;
+      const { el, m } = pin(`pin ${icon ? "animal" : p.kind === "tir" ? "tir" : ""}`, label, [p.lon, p.lat], [title, document.createTextNode(about), ...linked.map(picture)]);
+      if (icon) el.style.backgroundImage = `url(${animalIcon(icon)})`;
       if (linked.length) {
         const count = document.createElement("span");
         count.className = "count"; count.textContent = String(linked.length);

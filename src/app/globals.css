@@ -85,8 +85,8 @@ input[type=file]::file-selector-button { min-height: 2.25rem; margin-right: .75r
 .map > .alert { position: absolute; inset: auto 10px 40px; z-index: 2; }
 .pin { width: 32px; height: 32px; min-height: 0; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #14211d; color: #fff; box-shadow: 0 1px 5px #0007; display: grid; place-items: center; }
 .pin::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
-.pin.tir { background: #c22f30; } .pin.tir::after { width: 16px; height: 16px; border-radius: 0; background: linear-gradient(#fff 0 0) center / 2px 100% no-repeat, linear-gradient(#fff 0 0) center / 100% 2px no-repeat; }
-.pin.animal { width: 44px; height: 44px; border: 3px solid #14211d; background: #e4eedd center / 92% no-repeat; } .pin.animal::after { content: none; } .pin.tir.animal { border-color: #c22f30; }
+.pin.tir { width: 44px; height: 44px; background: #c22f30 url(/tir.svg) center / 92% no-repeat; } .pin.tir::after { content: none; }
+.pin.animal { width: 44px; height: 44px; border: 3px solid #14211d; background: #e4eedd center / 92% no-repeat; } .pin.animal::after { content: none; }
 .range { padding: 0 .45rem; border-radius: 99px; background: #c22f30; color: #fff; font-size: .8125rem; font-weight: 680; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 .pin .count { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--sun); color: #14211d; font-size: 12px; font-weight: 700; line-height: 20px; }
 .map .maplibregl-popup-content a + a, .map .maplibregl-popup-content strong ~ a { display: block; margin-top: .5rem; } .map .maplibregl-popup-content a:has(img) { text-decoration: none; } .map .maplibregl-popup-content > div { max-height: 15rem; overflow-y: auto; }
@@ -135,7 +135,7 @@ input[type=file]::file-selector-button { min-height: 2.25rem; margin-right: .75r
 .shot-info form { align-items: end; } .shot-info label { display: grid; gap: .25rem; font-size: .875rem; color: var(--muted); } .shot-info label > * { font-size: 1rem; } .shot-info input[type=number] { width: 6rem; }
 @media (max-width: 760px) { .shot-info label { flex: 1 1 8rem; } .shot-info input[type=number] { width: 100%; } .shot-info form > button { flex-basis: 100%; } }
 .hunting > * + * { margin-top: 1rem; } .hunting td img.animal { width: 2rem; height: 2rem; margin-right: .6rem; vertical-align: middle; } .hunting table + table { margin-top: 1.5rem; } .hunting p:empty { display: none; }
-.point { display: flex; gap: .75rem; align-items: center; } img.animal { width: 3rem; height: 3rem; flex: none; padding: .15rem; border-radius: 50%; background: #e4eedd; }
+.point { display: flex; gap: .75rem; align-items: center; } img.animal { width: 3rem; height: 3rem; flex: none; padding: .15rem; border-radius: 50%; background: #e4eedd; } img.animal.tir { background: #c22f30; }
 .thumbs { display: flex; flex-wrap: wrap; gap: .5rem; } .thumbs .shot { width: 5.5rem; }
 .points summary { width: fit-content; padding: .6rem 0; color: var(--accent); font-weight: 600; cursor: pointer; } .points summary.danger { color: var(--danger); } .points details form { margin: .25rem 0 .75rem; } .points details details button { background: var(--danger); color: var(--card); }
 .place, .new-point { padding: .85rem 1.25rem 0; } .place { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; } .new-point { display: grid; gap: .75rem; } .new-point .plain { justify-self: start; background: var(--sink); color: var(--ink); } @media (max-width: 760px) { .place, .new-point { padding-inline: var(--gutter); } .place button { width: 100%; } .new-point form > * { flex: 1 1 100%; } .new-point .plain { justify-self: stretch; } }
