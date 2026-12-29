@@ -99,7 +99,7 @@ export default async function Outing({ params }: { params: Promise<{ id: string 
               const shot = shots.find((s) => s.id === p.id);
               return <li key={p.id} className="quiet">
                 <div className="point">
-                  {animalOf(p) && <img className="animal" src={animalIcon(animalOf(p)!)} alt="" />}
+                  {p.kind === "tir" ? <img className="animal tir" src="/tir.svg" alt="" /> : animalOf(p) && <img className="animal" src={animalIcon(animalOf(p)!)} alt="" />}
                   <div><strong>{p.name}</strong>{animalOf(p) && <small>{ANIMALS[animalOf(p)!]}</small>}{p.kind === "animal" && !p.shotFromId && firing.length > 0 && <small>Pas encore relié à un point de tir</small>}{shot && shotLine(shot) && <small className="shot-line">{shotLine(shot)}</small>}{p.kind === "tir" && !shot && p.weapon && <small>{p.weapon}</small>}{p.note && <small>{p.note}</small>}<small>{p.altM !== null && `${fmtM(p.altM)}, `}{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</small></div>
                 </div>
                 {pics.some((f) => f.pointId === p.id) && <div className="thumbs">{pics.filter((f) => f.pointId === p.id).map((f) => <Photo key={f.id} id={f.id} name={f.originalName} />)}</div>}
